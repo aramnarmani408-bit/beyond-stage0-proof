@@ -17,12 +17,13 @@ function handleRequest(q) {
     const cap = CAPABILITIES[intent.capability];
     if (intent.capability === "school") { routeSchool(q, intent.mode); return; }
     if (intent.capability === "islamic") {
-        if (activateWorkspace("islamic", intent.mode)) {
+        lazyActivate("islamic", intent.mode, function (ok) {
+            if (!ok) { askBeyond(q); return; }
             buildIslamicPanel();
             showPanel("islamic");
             addMessage("اسلامي کارځای جوړ شو.", "ai");
-        }
-        islamicAsk(q);
+            islamicAsk(q);
+        });
         return;
     }
     if (intent.capability === "books" && typeof deviceReadingGuard === "function") {
@@ -34,27 +35,31 @@ function handleRequest(q) {
         }
     }
     if (intent.capability === "books") {
-        var bE = typeof booksCurrentEntry === "function" && booksCurrentEntry();
-        var bQ = typeof isBookQuestion === "function" ? isBookQuestion(q) : true;
-        if ((bE && bQ || !bQ) && activateWorkspace("books", intent.mode)) {
-            buildBooksPanel();
-            showPanel("books");
-            addMessage("د کتابونو کارځای جوړ شو.", "ai");
-        }
-        if (bE && bQ) booksAsk(q); else askBeyond(q);
+        lazyCap("books", function (ok) {
+            if (!ok) { askBeyond(q); return; }
+            var bE = typeof booksCurrentEntry === "function" && booksCurrentEntry();
+            var bQ = typeof isBookQuestion === "function" ? isBookQuestion(q) : true;
+            if ((bE && bQ || !bQ) && activateWorkspace("books", intent.mode)) {
+                buildBooksPanel();
+                showPanel("books");
+                addMessage("د کتابونو کارځای جوړ شو.", "ai");
+            }
+            if (bE && bQ) booksAsk(q); else askBeyond(q);
+        });
         return;
     }
     if (intent.capability === "images") {
-        if (activateWorkspace("images", intent.mode)) {
+        lazyActivate("images", intent.mode, function (ok) {
+            if (!ok) { askBeyond(q); return; }
             buildImagesPanel();
             showPanel("images");
             addMessage("د انځورونو کارځای جوړ شو.", "ai");
-        }
-        var p = imagesPromptFrom(q);
-        if (p && imagesPromptEl) {
-            imagesPromptEl.value = p;
-            imagesGeneratePrompt(p, null);
-        }
+            var p = imagesPromptFrom(q);
+            if (p && imagesPromptEl) {
+                imagesPromptEl.value = p;
+                imagesGeneratePrompt(p, null);
+            }
+        });
         return;
     }
     if (intent.capability === "voice") { routeVoice(q, intent.mode); return; }
@@ -62,12 +67,13 @@ function handleRequest(q) {
     if (intent.capability === "polyglot") { routeLanguage(q); return; }
     if (intent.capability === "programming" && !(typeof universeDirect === "function" && universeDirect(q) === "code")) { routeCode(q, intent.mode); return; }
     if (intent.capability === "mobile") {
-        if (activateWorkspace("mobile", intent.mode)) {
+        lazyActivate("mobile", intent.mode, function (ok) {
+            if (!ok) { askBeyond(q); return; }
             buildMobilePanel();
             showPanel("mobile");
             addMessage("د موبایل کارځای جوړ شو.", "ai");
-        }
-        var t = typeof m2bParse === "function" && m2bParse(q); if (t) m2bRunChat(t);
+            var t = typeof m2bParse === "function" && m2bParse(q); if (t) m2bRunChat(t);
+        });
         return;
     }
     if (cap.status === "planned") {
