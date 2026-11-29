@@ -50,7 +50,8 @@ function vsCancelPending() {
 }
 if (typeof showPanel === "function") { var _vsShowPrev = showPanel; showPanel = function (name) { _vsShowPrev(name); if (vsPanelEl) vsPanelEl.style.display = name === "vs" ? "flex" : "none"; }; }
 var vsOpenBtnDone = false;
-if (typeof buildImagesPanel === "function") { var _vsBuildPrev = buildImagesPanel; buildImagesPanel = function () { var p = _vsBuildPrev(); if (!vsOpenBtnDone && imagesPanelEl) { vsOpenBtnDone = true; imagesPanelEl.appendChild(imagesBtn("ویژول سټوډیو", vsOpenFromImages)); } return p; }; }
+function vsHasOpenBtn() { if (!imagesPanelEl) return false; for (var i = 0; i < imagesPanelEl.children.length; i++) { if (imagesPanelEl.children[i].textContent === "ویژول سټوډیو") return true; } return false; }
+if (typeof buildImagesPanel === "function") { var _vsBuildPrev = buildImagesPanel; buildImagesPanel = function () { var p = _vsBuildPrev(); if (!vsOpenBtnDone && imagesPanelEl && !vsHasOpenBtn()) { vsOpenBtnDone = true; imagesPanelEl.appendChild(imagesBtn("ویژول سټوډیو", vsOpenFromImages)); } return p; }; }
 if (typeof showGeneratedImage === "function") { var _vsShowGenPrev = showGeneratedImage; showGeneratedImage = function (r) { _vsShowGenPrev(r); if (imagesResultEl) imagesResultEl.appendChild(imagesBtn("په ویژول سټوډیو کې سمول", vsOpenFromImages)); }; }
 if (typeof imagesEditRequest === "function") { var _vsEditPrev = imagesEditRequest; imagesEditRequest = async function () {
     var ch = imagesEditEl ? imagesEditEl.value.trim() : "";
