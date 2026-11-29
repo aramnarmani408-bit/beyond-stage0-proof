@@ -80,7 +80,9 @@ function buildLanguagePanel() {
   panel.appendChild(langLesson);
   panel.appendChild(langSection([languageEl("div", "پښتو پېژندل لا کمزوری دی — ازمایښتي دی."),
     languageBtn("په غږ تمرین وکړه", function () {
-      if (activateWorkspace("voice", "temporary")) { buildVoicePanel(); showPanel("voice"); }
+      lazyCap("voice", function (ok) {
+        if (ok && activateWorkspace("voice", "temporary")) { buildVoicePanel(); showPanel("voice"); }
+      });
     })]));
   panel.appendChild(languageEl("div", "معناوې: ویکشنري (CC-BY-SA)"));
   panel.appendChild(promptExamples("language", langTrIn, function (q) { languageShowTab(0); languageTranslateFromPanel(); }));
