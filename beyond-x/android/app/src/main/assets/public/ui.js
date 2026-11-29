@@ -52,14 +52,7 @@ function showPanel(name) {
   if (chatPanel) chatPanel.style.display = name === "chat" ? "flex" : "none";
   if (schoolPanel) schoolPanel.style.display = name === "school" ? "flex" : "none";
   if (profilePanel) profilePanel.style.display = name === "profile" ? "flex" : "none";
-  showIslamicPanel(name === "islamic");
-  showBooksPanel(name === "books");
-  showImagesPanel(name === "images");
-  showVoicePanel(name === "voice");
-  showGamesPanel(name === "games");
-  showLanguagePanel(name === "language");
-  showCodePanel(name === "code");
-  showMobilePanel(name === "mobile");
+  showCapPanels(name);
   showUniversePanel(name);
 }
 var chatQuery = "";
