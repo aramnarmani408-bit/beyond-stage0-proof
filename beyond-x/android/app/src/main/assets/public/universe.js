@@ -45,6 +45,10 @@ function universeRoute(q) {
 function universeActivate(type, answer) {
   var t = UNIVERSE_TYPES[type];
   if (!t) return false;
+  if (typeof lazyCap === "function" && !lazyCapReady(t.cap)) {
+    lazyCap(t.cap, function (ok) { if (ok) universeActivate(type, answer); });
+    return false;
+  }
   if (!activateWorkspace(t.cap)) return false;
   universeBuild(type);
   universeFill(type, answer || "");
@@ -71,14 +75,18 @@ function universeFill(type, answer) {
 function universeResume(cap) {
   if (!isUniverseCap(cap)) return false;
   var type = cap === "codews" ? "code" : cap;
+  if (typeof lazyCap === "function" && !lazyCapReady(cap)) {
+    lazyCap(cap, function (ok) { if (ok) universeResume(cap); });
+    return false;
+  }
   universeBuild(type);
   showPanel(UNIVERSE_TYPES[type].panel);
   return true;
 }
 function showUniversePanel(name) {
-  showLessonPanel(name === "lesson");
-  showDesignPanel(name === "design");
-  showTrainPanel(name === "training");
-  showCodeWsPanel(name === "codews");
-  showDecisionPanel(name === "decision");
+  if (typeof showLessonPanel === "function") showLessonPanel(name === "lesson");
+  if (typeof showDesignPanel === "function") showDesignPanel(name === "design");
+  if (typeof showTrainPanel === "function") showTrainPanel(name === "training");
+  if (typeof showCodeWsPanel === "function") showCodeWsPanel(name === "codews");
+  if (typeof showDecisionPanel === "function") showDecisionPanel(name === "decision");
 }
