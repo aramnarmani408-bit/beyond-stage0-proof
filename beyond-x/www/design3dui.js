@@ -9,6 +9,10 @@ function d3Move(x, y) {
   d3Render();
 }
 function d3Show() {
+  if (typeof d3Supported !== "function") {
+    lazyLoad("design3d").then(function () { d3Show(); }, function () { showToast("3D په دې وسیله نشته"); });
+    return false;
+  }
   if (!d3Supported()) { showToast("3D په دې وسیله نشته"); return false; }
   if (!d3CanvasEl) {
     d3CanvasEl = document.createElement("canvas");
