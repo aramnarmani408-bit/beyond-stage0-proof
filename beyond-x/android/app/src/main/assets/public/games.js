@@ -63,10 +63,6 @@ function gamesPromptFrom(q) {
     var drop = ["لوبې", "لوبو", "لوبه", "ګېم", "سیستم", "جوړ", "جوړه", "کړه", "راکړه", "غواړم", "یو", "یوه", "د", "مې", "را", "مه"];
     return q.split(/\s+/).filter(function (w) { return w && drop.indexOf(w) === -1; }).join(" ");
 }
-function isGamesRequest(q) {
-    if (q.indexOf("ځواب") !== -1 || q.indexOf("څه شی دی") !== -1 || q.indexOf("څه دی") !== -1 || q.indexOf("ووایه") !== -1) return false;
-    return q.indexOf("لوبې") !== -1 || q.indexOf("ګېم") !== -1 || q.indexOf("لوبه") !== -1;
-}
 function routeGames(q) {
     if (activateWorkspace("games", "temporary")) {
         buildGamesPanel();
