@@ -48,12 +48,13 @@ function verifyCapability(cap) {
         if (!quizWords || quizWords.length === 0) return { ok: false, missing: "quizWords" };
         return { ok: true, missing: null };
     }
-    var names = ["islamic", "books", "images", "voice", "games", "polyglot", "programming", "mobile", "lesson", "math", "design", "training", "codews", "decision"];
+    var names = ["islamic", "books", "images", "voice", "games", "polyglot", "programming", "mobile", "lesson", "math", "design", "training", "codews", "decision", "doc", "filews", "ornate"];
     if (names.indexOf(cap) === -1) return { ok: false, missing: "unknown" };
-    try {
-        var table = { islamic: buildIslamicPanel, books: buildBooksPanel, images: buildImagesPanel, voice: buildVoicePanel, games: buildGamesPanel, polyglot: buildLanguagePanel, programming: buildCodePanel, mobile: buildMobilePanel, lesson: buildLessonPanel, math: buildMathPanel, design: buildDesignPanel, training: buildTrainPanel, codews: buildCodeWsPanel, decision: buildDecisionPanel };
-        if (typeof table[cap] === "function") return { ok: true, missing: null };
-    } catch (e) { /* missing panel script — fall through */ }
+    // #208: typeof-guard each builder. A bare table literal throws
+    // ReferenceError for any group not loaded yet, so verification
+    // could never pass until ALL groups had loaded.
+    var table = { islamic: typeof buildIslamicPanel, books: typeof buildBooksPanel, images: typeof buildImagesPanel, voice: typeof buildVoicePanel, games: typeof buildGamesPanel, polyglot: typeof buildLanguagePanel, programming: typeof buildCodePanel, mobile: typeof buildMobilePanel, lesson: typeof buildLessonPanel, math: typeof buildMathPanel, design: typeof buildDesignPanel, training: typeof buildTrainPanel, codews: typeof buildCodeWsPanel, decision: typeof buildDecisionPanel, doc: typeof buildDocWsPanel, filews: typeof buildFileWsPanel, ornate: typeof buildOrnatePanel };
+    if (table[cap] === "function") return { ok: true, missing: null };
     return { ok: false, missing: cap === "polyglot" ? "language" : cap };
 }
 function activateWorkspace(cap, mode) {
