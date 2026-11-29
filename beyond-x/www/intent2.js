@@ -25,6 +25,10 @@ function isProgrammingRequest(q) {
     return q.indexOf("کوډ") !== -1 || q.indexOf("پروګرام") !== -1 || q.indexOf("اپلیکیشن") !== -1
         || q.toLowerCase().indexOf("code") !== -1;
 }
+function isGamesRequest(q) {
+    if (q.indexOf("ځواب") !== -1 || q.indexOf("څه شی دی") !== -1 || q.indexOf("څه دی") !== -1 || q.indexOf("ووایه") !== -1) return false;
+    return q.indexOf("لوبې") !== -1 || q.indexOf("ګېم") !== -1 || q.indexOf("لوبه") !== -1;
+}
 function codePromptFrom(q) {
     var drop = ["کوډ", "پروګرام", "کولو", "اپلیکیشن", "کارځای", "سیستم", "جوړ", "جوړه", "کړه", "راکړه", "غواړم", "یو", "یوه", "د", "مې", "را", "مه", "code", "Code"];
     return q.split(/\s+/).filter(function (w) { return w && drop.indexOf(w) === -1; }).join(" ");
