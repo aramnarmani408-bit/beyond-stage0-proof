@@ -58,7 +58,7 @@ async function xChat(question, token) {
                 if (ctrl) ctrl.abort();
             }, CHAT_TIMEOUT_MS);
         });
-        const bodyStr = JSON.stringify({ message: { text: question },
+        const bodyStr = JSON.stringify({ message: { text: (typeof memHistText === "function" ? memHistText(question) : question) },
             preferences: { language: (typeof neonPrefs !== "undefined" ? neonPrefs.lang : "ps"), response_language: (typeof neonPrefs !== "undefined" ? neonPrefs.lang : "ps"), stream: false, persona: (typeof neonPrefs !== "undefined" ? neonPrefs.style : "friend") },
             context: { workspace: "chat" } });
         const call = fetch("https://beyond-build-gateway.aramnarmani408.workers.dev/api/v1/x/chat", {
@@ -85,4 +85,3 @@ async function xChat(question, token) {
         if (timer) clearTimeout(timer);
     }
 }
-
