@@ -3,6 +3,7 @@
 # v7: fixed debug keystore.
 # v8: diagnostic — verify keystore + signingReport.
 # v9: restore to $ANDROID_USER_HOME too.
+# v10: real BEYOND X icon (from icon-source/ chunks).
 
 name: BEYOND X test (debug APK)
 
@@ -25,6 +26,19 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+
+      # Icon (arman's chosen design, 2026-11-30): the artwork ships as
+      # base64 text chunks (push route is UTF-8-only); gen_icons.py renders
+      # the launcher + splash PNGs and www/icon-192.png. Runs before the
+      # web-asset sync so the icon reaches the APK.
+      - name: Install BEYOND X icon
+        working-directory: beyond-x
+        run: |
+          cat icon-source/chunk-*.txt | tr -d '[:space:]' | base64 -d > /tmp/beyondx-icon.webp
+          python3 -m pip install -q --break-system-packages pillow
+          python3 icon-source/gen_icons.py /tmp/beyondx-icon.webp android/app/src/main/res www
+          test $(find android/app/src/main/res -name '*.png' | wc -l) -eq 26
+          test -f www/icon-192.png
 
       - name: Set up Node 24
         uses: actions/setup-node@v4
@@ -49,24 +63,6 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-
-      - name: Generate icons
-        run: |
-          cd beyond-x/android/app/src/main/res
-          mkdir -p mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi drawable drawable-land-mdpi drawable-land-hdpi drawable-land-xhdpi drawable-land-xxhdpi drawable-land-xxxhdpi drawable-port-mdpi drawable-port-hdpi drawable-port-xhdpi drawable-port-xxhdpi drawable-port-xxxhdpi
-          cat > /tmp/gen-icons.js <<'EOF'
-          const fs = require('fs'), zlib = require('zlib');
-          const T = new Int32Array(256);
-          for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c; }
-          const crc = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-          const chk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const b = Buffer.from(t), r = Buffer.alloc(4); r.writeUInt32BE(crc(Buffer.concat([b, d]))); return Buffer.concat([l, b, d, r]); };
-          const png = (s, r, g, b) => { const row = Buffer.alloc(1 + s * 3); for (let x = 0; x < s; x++) { row[1 + x * 3] = r; row[2 + x * 3] = g; row[3 + x * 3] = b; } const raw = Buffer.concat(Array(s).fill(row)); const h = Buffer.alloc(13); h.writeUInt32BE(s, 0); h.writeUInt32BE(s, 4); h[8] = 8; h[9] = 2; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chk('IHDR', h), chk('IDAT', zlib.deflateSync(raw)), chk('IEND', Buffer.alloc(0))]); };
-          const A = png(192, 0, 245, 255), B = png(512, 5, 5, 16);
-          for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) for (const n of ['ic_launcher', 'ic_launcher_round', 'ic_launcher_foreground']) fs.writeFileSync(`mipmap-${d}/${n}.png`, A);
-          for (const q of ['', '-land-mdpi', '-land-hdpi', '-land-xhdpi', '-land-xxhdpi', '-land-xxxhdpi', '-port-mdpi', '-port-hdpi', '-port-xhdpi', '-port-xxhdpi', '-port-xxxhdpi']) fs.writeFileSync(`drawable${q}/splash.png`, B);
-          EOF
-          node /tmp/gen-icons.js
-          test $(find . -name '*.png' | wc -l) -eq 26
 
       - name: Generate Gradle wrapper
         working-directory: beyond-x/android
