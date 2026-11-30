@@ -5,9 +5,7 @@
 // idempotent + guarded, and a CSS animation fades the div out on
 // its own if this script never runs. First open shows the logo +
 // slogan for at least SPLASH_MIN_MS; later opens hide at once.
-// The #main flex + input-area rules moved here from index.html
-// (push limit) and are injected at load, while the splash covers
-// the first paint. Needs bEl from builders.js (loads after it).
+// #main/input rules live here too (moved from index.html, push limit).
 var SPLASH_KEY = "beyondx-splash-v1";
 var SPLASH_MIN_MS = 1200;
 var SPLASH_MAX_MS = 3500;
@@ -77,6 +75,7 @@ function splashBuild() {
     var c = splashContent();
     el = document.createElement("div");
     el.id = "splash";
+    var g=document.createElement("img");g.src="icon-192.png";g.width=96;g.height=96;g.onerror=function(){g.style.display="none"};el.appendChild(g);
     var b = document.createElement("b");
     b.textContent = c.name;
     el.appendChild(b);
