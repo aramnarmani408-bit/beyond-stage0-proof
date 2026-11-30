@@ -1,6 +1,4 @@
-// Living Answer, Phase 2: rendering + controls for the gateway object.
-// Direct answer FIRST; SHORT is direct + evidence, MEDIUM adds the card,
-// doing and next, LONG adds the model text. See laegw.js for the client.
+// Living Answer, Phase 2: gateway rendering + controls (see laegw.js).
 var laeGwCurrent = null; // { q, gw, modelText, length, isFirst }
 var LAE_GW_STATES = ["verified", "supported", "uncertain", "unknown", "contradicted"];
 function laeGwBox(id, hide) {
@@ -31,6 +29,7 @@ function laeGwShowDoing() {
   if (!doing || doing.type === "none") return;
   var box = laeGwBox("laeAction", laeHideAction);
   if (!box) return;
+  if (doing.type === "document" || doing.type === "table" || doing.type === "slides") { if (typeof officeShow === "function") officeShow(box, doing); return; }
   var name = doing.type === "calculator" ? "حسابوونکی" : doing.type === "diagram" ? "ډیزاین" : "کوئز";
   addMessage("ایا دا طریقه هم وکړم؟ (" + name + ")", "ai");
   box.appendChild(wsBtn("کارځای پرانیزه: " + name, function () {
@@ -61,7 +60,7 @@ function laeGwShowLength() {
 }
 function laeGwRenderLayers() {
   addMessage("ځواب: " + laeGwDirect(), "ai");
-  if (laeGwCurrent.isFirst) addMessage("سلام! زه BEYOND X یم — ستا مرستیال. زه هره پوښتنه په ګامونو ځوابوم، ځواب په شواهدو تاییدوم، او درس، ډیزاین یا کوئز درته جوړوم.", "ai");
+  if (laeGwCurrent.isFirst) addMessage("سلام! زه BEYOND X یم — ستا مرستیال. زه هره پوښتنه په ګامونو ځوابوم — ځواب په شواهدو تاییدوم — او درس — ډیزاین یا کوئز درته جوړوم.", "ai");
   var len = laeGwCurrent.length;
   if (len === "short") {
     if (typeof laeShowEvidence === "function") laeShowEvidence({ claims: laeGwCurrent.gw.claims });
@@ -94,7 +93,7 @@ function laeGwRender(gw, q, modelText) {
   laeHideAll();
   if (bad.length > 0) {
     addMessage("ځواب: " + laeGwDirect(), "ai");
-    addMessage("د محاسبې تایید ونه شو (" + bad.join("، ") + ") — ځواب وګوره.", "ai");
+    addMessage("د محاسبې تایید ونه شو (" + bad.join(" — ") + ") — ځواب وګوره.", "ai");
     return true;
   }
   laeGwRenderLayers();
