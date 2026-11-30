@@ -1,5 +1,5 @@
-// Living Answer, Phase 2: gateway rendering + controls (see laegw.js).
-var laeGwCurrent = null; // { q, gw, modelText, length, isFirst }
+// LAE P2: gateway rendering.
+var laeGwCurrent = null;
 var LAE_GW_STATES = ["verified", "supported", "uncertain", "unknown", "contradicted"];
 function laeGwBox(id, hide) {
   var c = document.getElementById("chatArea");
@@ -30,6 +30,7 @@ function laeGwShowDoing() {
   var box = laeGwBox("laeAction", laeHideAction);
   if (!box) return;
   if (doing.type === "document" || doing.type === "table" || doing.type === "slides") { if (typeof officeShow === "function") officeShow(box, doing); return; }
+  if (doing.type === "course") { if (typeof laeGwCourseBox === "function") laeGwCourseBox(box, doing.spec); return; }
   var name = doing.type === "calculator" ? "حسابوونکی" : doing.type === "diagram" ? "ډیزاین" : "کوئز";
   addMessage("ایا دا طریقه هم وکړم؟ (" + name + ")", "ai");
   box.appendChild(wsBtn("کارځای پرانیزه: " + name, function () {
