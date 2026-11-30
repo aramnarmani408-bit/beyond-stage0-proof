@@ -22,6 +22,9 @@ function officeEditParse(q) {
   if (q.indexOf("دفتر") !== -1 && q.indexOf("جوړ") !== -1) return { kind: "content", op: "create" };
   if (/نوی (سند|جدول|سلایډ)/.test(q)) return { kind: "content", op: "create" };
   if (q.indexOf("بېرته") !== -1 && !officeEditHasTheme(q)) return { kind: "local", op: "undo" };
+  if (q.indexOf("خوندي کړه") !== -1) return { kind: "local", op: "save" };
+  if (q.indexOf("کاپي کړه") !== -1) return { kind: "local", op: "copy" };
+  if (q.indexOf("چاپ کړه") !== -1) return { kind: "local", op: "print" };
   if (q.indexOf("صادر") !== -1) {
     var fmt = "md";
     if (q.indexOf(".csv") !== -1 || q.indexOf("csv") !== -1) fmt = "csv";
