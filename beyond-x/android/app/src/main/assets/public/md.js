@@ -44,3 +44,45 @@ addMessage = function (text, who) {
   if (!area || !area.children || !area.children.length) return;
   mdWrapMsg(area.children[area.children.length - 1], text);
 };
+// Living Answer, Phase 2: the course doing — lessons + quiz + engine link.
+// The gateway stamps spec.engineUrl; ask.js already shows the engine link
+// once per course answer, so this box adds its own link only when the
+// stamped URL differs from the app constant (else the user sees two).
+// Quiz answers arrive as option indexes (gateway validator) while
+// laeGwQuizBox compares option text — adapt index to text here.
+function laeGwCourseBox(box, spec) {
+  if (!box || !spec || typeof spec !== "object") return false;
+  var ls = Array.isArray(spec.lessons) ? spec.lessons : [];
+  var qs = Array.isArray(spec.questions) ? spec.questions : [];
+  if (!ls.length && !qs.length) return false;
+  var i, j, L, q;
+  if (typeof spec.title === "string" && spec.title) box.appendChild(wsEl("div", spec.title));
+  var url = (typeof spec.engineUrl === "string") ? spec.engineUrl : "";
+  if (url && (typeof COURSE_ENGINE_URL !== "string" || url !== COURSE_ENGINE_URL)) {
+    var a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "په ژوندي کورس کې یې خلاص کړه";
+    var d = wsEl("div", "");
+    d.appendChild(a);
+    box.appendChild(d);
+  }
+  for (i = 0; i < ls.length; i++) {
+    L = ls[i] || {};
+    if (L.title) box.appendChild(wsEl("div", (i + 1) + ". " + L.title));
+    if (L.text) box.appendChild(wsEl("div", L.text));
+    if (Array.isArray(L.bullets)) for (j = 0; j < L.bullets.length; j++) box.appendChild(wsEl("div", "• " + L.bullets[j]));
+  }
+  if (qs.length && typeof laeGwQuizBox === "function") {
+    var qb = wsEl("div", "");
+    box.appendChild(qb);
+    var adapted = { questions: [] };
+    for (i = 0; i < qs.length; i++) {
+      q = qs[i] || {};
+      adapted.questions.push({ q: q.q, options: q.options, answer: (typeof q.answer === "number" && Array.isArray(q.options) && q.options[q.answer] !== undefined) ? q.options[q.answer] : q.answer });
+    }
+    laeGwQuizBox(qb, adapted);
+  }
+  return true;
+}
