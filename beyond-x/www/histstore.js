@@ -6,7 +6,10 @@
 // memory (REQ-MEMORY-001: created now, empty; the memory system
 // writes rows later. Kinds: lesson, teaching, conversation,
 // correction, fact, structure).
-var HIST_SCHEMA=["CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT)","CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,title TEXT,updated INTEGER,pinned INTEGER,archived INTEGER,renamed INTEGER,lastMsg TEXT)","CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,chat_id TEXT,role TEXT,text TEXT,ts INTEGER)","CREATE TABLE IF NOT EXISTS memory(kind TEXT,key TEXT,value TEXT,source TEXT,created INTEGER,updated INTEGER,PRIMARY KEY(kind,key))"]; 
+var HIST_SCHEMA=["CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT)",
+"CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,title TEXT,updated INTEGER,pinned INTEGER,archived INTEGER,renamed INTEGER,lastMsg TEXT)",
+"CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,chat_id TEXT,role TEXT,text TEXT,ts INTEGER)",
+"CREATE TABLE IF NOT EXISTS memory(kind TEXT,key TEXT,value TEXT,source TEXT,created INTEGER,updated INTEGER,PRIMARY KEY(kind,key))"]; 
 var histMode="", histLoading=false;
 function histNative(){return typeof Capacitor!=="undefined"&&typeof bridgeCall==="function";}
 function histIsLoading(){return histLoading;}
