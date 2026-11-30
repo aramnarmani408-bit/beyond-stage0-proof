@@ -2,6 +2,24 @@ function isImagesRequest(q) {
     if (q.indexOf("ځواب") !== -1 || q.indexOf("څه شی دی") !== -1 || q.indexOf("څه دی") !== -1 || q.indexOf("ووایه") !== -1) return false;
     return q.indexOf("انځور") !== -1 || q.indexOf("عکس") !== -1;
 }
+// Scene video trigger (item 1).
+function isSceneVideoRequest(q) {
+  if (!q || typeof q !== "string") return false;
+  if (q.indexOf("ویډیو") === -1 && q.toLowerCase().indexOf("video") === -1) return false;
+  if (["څه", "ولې", "څنګه"].some(function (w) { return q.indexOf(w) !== -1; })) return false;
+  return ["جوړ", "راکړه", "غواړم"].some(function (w) { return q.indexOf(w) !== -1; });
+}
+function sceneVideoShow(q, a) {
+  if (!isSceneVideoRequest(q)) return false;
+  var b = wsEl("div", "");
+  b.textContent = "د صحنې ویډیو جوړېږي…";
+  document.getElementById("chatArea").appendChild(b);
+  Promise.all([lazyLoad("images"), lazyLoad("voice")]).then(function () {
+    if (typeof sceneVideoBuild === "function") sceneVideoBuild(b, q, a);
+    else b.textContent = "د صحنې ویډیو جوړه نه شوه";
+  }).catch(function () { b.textContent = "انټرنیټ نشته — بیا هڅه وکړه"; });
+  return true;
+}
 function isVoiceRequest(q) {
     if (q.indexOf("واوره") !== -1 || q.indexOf("ثبت کړه") !== -1) return true;
     if (q.indexOf("ځواب") !== -1 || q.indexOf("څه شی دی") !== -1 || q.indexOf("څه دی") !== -1 || q.indexOf("ووایه") !== -1) return false;
