@@ -47,11 +47,9 @@ function analyzeIntent(q) {
     }
     return { capability: "chat", mode: "inline" };
 }
-// Living-courses engine link (X-connection, 2026-11-30): the Lovable
-// engine builds the course itself via the gateway; X only hands the
-// user to it, from the answer chat, on a course request. No topic
-// param — the engine does not read one; the user types the topic there.
+// X-connection: engines build; X only links, no topic param.
 var COURSE_ENGINE_URL = "https://zhwndyk-0focm6x.runable.site";
+var BRIDGE_URL = "https://accessbridge-gqt3wswf.manus.space";
 function isCourseRequest(q) {
     if (!q || typeof q !== "string") return false;
     if (q.indexOf("کورس") !== -1) return true;
@@ -61,20 +59,31 @@ function isCourseRequest(q) {
     if (q.indexOf("لوست") !== -1 && q.indexOf("لوستل") === -1) return true;
     return false;
 }
+function isBridgeRequest(q) {
+    if (!q || typeof q !== "string") return false;
+    if (/څه د|څه شی|ولې|ووایه|تعریف/.test(q)) return false;
+    return /عریض|درخواست|فورمه|فورمې|قرارداد|هوکړ|تذکر|پېژندن|د کار غوښتنه|غوښتنلیک|دفتري/.test(q);
+}
+function extLink(id, url, label) {
+    var c=document.getElementById("chatArea");
+    if (!c) return false;
+    var b = wsEl("div", "");
+    b.id = id;
+    var a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank"; a.rel = "noopener";
+    a.textContent = label;
+    b.appendChild(a); c.appendChild(b);
+    return true;
+}
 function courseLinkShow(q, a) {
     if (typeof sceneVideoShow === "function") sceneVideoShow(q, a);
+    bridgeLinkShow(q);
     if (!isCourseRequest(q)) return false;
-    var chatArea = document.getElementById("chatArea");
-    if (!chatArea) return false;
-    var box = wsEl("div", "");
-    box.id = "courseLink";
-    var a = document.createElement("a");
-    a.href = COURSE_ENGINE_URL;
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.textContent = "په ژوندي کورس کې یې خلاص کړه";
-    box.appendChild(a);
-    chatArea.appendChild(box);
-    return true;
+    return extLink("courseLink", COURSE_ENGINE_URL, "په ژوندي کورس کې یې خلاص کړه");
+}
+function bridgeLinkShow(q) {
+    if (!isBridgeRequest(q)) return false;
+    return extLink("bridgeLink", BRIDGE_URL, "په لاسرسي پل کې یې خلاص کړه");
 }
 
