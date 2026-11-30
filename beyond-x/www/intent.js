@@ -47,4 +47,32 @@ function analyzeIntent(q) {
     }
     return { capability: "chat", mode: "inline" };
 }
-
+// Living-courses engine link (X-connection, 2026-11-30): the Lovable
+// engine builds the course itself via the gateway; X only hands the
+// user to it, from the answer chat, on a course request. No topic
+// param — the engine does not read one; the user types the topic there.
+var COURSE_ENGINE_URL = "https://zhwndyk-0focm6x.runable.site";
+function isCourseRequest(q) {
+    if (!q || typeof q !== "string") return false;
+    if (q.indexOf("کورس") !== -1) return true;
+    if (q.toLowerCase().indexOf("course") !== -1) return true;
+    if (q.indexOf("درس") !== -1) return true;
+    if (q.indexOf("زده کړه") !== -1 || q.indexOf("زده کړم") !== -1) return true;
+    if (q.indexOf("لوست") !== -1 && q.indexOf("لوستل") === -1) return true;
+    return false;
+}
+function courseLinkShow(q) {
+    if (!isCourseRequest(q)) return false;
+    var chatArea = document.getElementById("chatArea");
+    if (!chatArea) return false;
+    var box = wsEl("div", "");
+    box.id = "courseLink";
+    var a = document.createElement("a");
+    a.href = COURSE_ENGINE_URL;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "په ژوندي کورس کې یې خلاص کړه";
+    box.appendChild(a);
+    chatArea.appendChild(box);
+    return true;
+}
