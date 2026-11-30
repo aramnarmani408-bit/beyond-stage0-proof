@@ -7,7 +7,8 @@
 LAZY_GROUPS.design3d = ["design3d.js"];
 LAZY_GROUPS.islamic = ["islamic.js", "islamicask.js"];
 LAZY_GROUPS.books = ["books.js", "bookslib.js", "ornate.js", "ornate2.js", "booksask.js", "bookcache.js"];
-LAZY_GROUPS.images = ["images.js", "imageslib.js", "imagesgen.js", "imagestext.js", "imagestext2.js"];
+LAZY_GROUPS.images = ["images.js", "imageslib.js", "imagesgen.js", "imagestext.js", "imagestext2.js", "scenevideo.js", "scenevideo2.js", "scenevideo3.js"
+];
 LAZY_GROUPS.vs = ["vsedit.js", "vsrender.js", "vstext.js", "vslayer.js", "vsstore.js", "vsnl.js", "vsui.js", "vsuix.js", "vsroute.js", "vsnlrun.js"];
 LAZY_GROUPS.voice = ["voice.js", "voicelib.js", "voicegen.js"];
 LAZY_GROUPS.games = ["games.js", "gameslib.js", "gamesgen.js"];
