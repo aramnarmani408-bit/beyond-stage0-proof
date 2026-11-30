@@ -11,7 +11,18 @@ var officeSeq = 0;
 function officeNew(type, title, data, convId, anchor, anchorIdx) {
   return { id: "off" + Date.now() + "-" + (officeSeq++), type: type, v: 1, rev: 1,
     updated: Date.now(), convId: convId || "", anchor: anchor || "", anchorIdx: anchorIdx || 0,
-    title: String(title || "").slice(0, 200), data: data || {}, prev: null };
+    title: String(title || "").slice(0, 200), data: data || {}, prev: null,
+    export: null };
+}
+// Last export, recorded without touching rev: export is metadata,
+// not a content revision. Null until the first export.
+function officeMarkExport(art, kind) {
+  if (!art || !officeValidate(art)) return false;
+  art.export = { kind: String(kind || ""), at: Date.now() };
+  var list = officeLoadAll(), found = false;
+  for (var i = 0; i < list.length; i++) if (list[i].id === art.id) { list[i] = art; found = true; }
+  if (!found) return false;
+  return officeStoreAll(list);
 }
 function officeValidate(a) {
   return !!a && typeof a.id === "string" && a.id.length > 0
