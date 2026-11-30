@@ -44,12 +44,23 @@ addMessage = function (text, who) {
   if (!area || !area.children || !area.children.length) return;
   mdWrapMsg(area.children[area.children.length - 1], text);
 };
+// Shared quiz adapter: the gateway sends answers as option indexes,
+// laeGwQuizBox compares option text — map index to text (copy, spec unmutated).
+function laeGwAdaptQuiz(spec) {
+  var out = { questions: [] };
+  if (!spec || !Array.isArray(spec.questions)) return out;
+  var i, q;
+  for (i = 0; i < spec.questions.length; i++) {
+    q = spec.questions[i] || {};
+    out.questions.push({ q: q.q, options: q.options, answer: (typeof q.answer === "number" && Array.isArray(q.options) && q.options[q.answer] !== undefined) ? q.options[q.answer] : q.answer });
+  }
+  return out;
+}
 // Living Answer, Phase 2: the course doing — lessons + quiz + engine link.
 // The gateway stamps spec.engineUrl; ask.js already shows the engine link
 // once per course answer, so this box adds its own link only when the
 // stamped URL differs from the app constant (else the user sees two).
-// Quiz answers arrive as option indexes (gateway validator) while
-// laeGwQuizBox compares option text — adapt index to text here.
+// Quiz answers arrive as option indexes — laeGwAdaptQuiz (above) maps them to text.
 function laeGwCourseBox(box, spec) {
   if (!box || !spec || typeof spec !== "object") return false;
   var ls = Array.isArray(spec.lessons) ? spec.lessons : [];
@@ -77,12 +88,7 @@ function laeGwCourseBox(box, spec) {
   if (qs.length && typeof laeGwQuizBox === "function") {
     var qb = wsEl("div", "");
     box.appendChild(qb);
-    var adapted = { questions: [] };
-    for (i = 0; i < qs.length; i++) {
-      q = qs[i] || {};
-      adapted.questions.push({ q: q.q, options: q.options, answer: (typeof q.answer === "number" && Array.isArray(q.options) && q.options[q.answer] !== undefined) ? q.options[q.answer] : q.answer });
-    }
-    laeGwQuizBox(qb, adapted);
+    laeGwQuizBox(qb, laeGwAdaptQuiz({ questions: qs }));
   }
   return true;
 }
