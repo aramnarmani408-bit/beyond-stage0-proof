@@ -1,8 +1,9 @@
-// Living Answer, Phase 2: the gateway client. Routes eligible questions
-// to POST /api/v1/x/living-answer. Rendering + controls in laegw2.js.
+// Living Answer client: POST /api/v1/x/living-answer.
 var laeGwLast = null;
-var LAE_GW_QWORDS = ["ولې", "څنګه", "کله", "چېرته", "څوک", "کوم", "ایا", "د څه لپاره", "څومره"];
-var LAE_GW_TOPICS = ["فزیک", "کیمیا", "بیولوژي", "ځمکه", "اسمان", "اوبه", "هوا", "لمر", "تودوخه", "ساینس", "تاریخ", "جغرافیه", "پلازمېنه", "هېواد", "افغانستان", "کابل"];
+var LAE_GW_QWORDS = ["ولې", "څنګه", "کله", "چېرته", "څوک", "کوم", "ایا", "د څه لپاره", "څومره"
+];
+var LAE_GW_TOPICS = ["فزیک", "کیمیا", "بیولوژي", "ځمکه", "اسمان", "اوبه", "هوا", "لمر", "تودوخه", "ساینس", "تاریخ", "جغرافیه", "پلازمېنه", "هېواد", "افغانستان", "کابل"
+];
 function laeGwEligible(q) {
   if (!q || typeof q !== "string" || q.length > 500) return false;
   if (typeof laeParseMath === "function" && laeParseMath(q)) return true;
@@ -19,7 +20,7 @@ async function xLivingAnswer(question, token, correction) {
     var timeout = new Promise(function (resolve, reject) {
       timer = setTimeout(function () { reject(new Error("Timeout")); if (ctrl) ctrl.abort(); }, CHAT_TIMEOUT_MS);
     });
-    var body = { message: { text: question }, context: { workspace: "living-answer" } };
+    var body = { message: { text: (typeof memHistText === "function" ? memHistText(question) : question) }, context: { workspace: "living-answer" } };
     if (correction) body.correction = correction;
     var bodyStr = JSON.stringify(body);
     var resp = await Promise.race([fetch("https://beyond-build-gateway.aramnarmani408.workers.dev/api/v1/x/living-answer", {
@@ -81,7 +82,7 @@ function laeGwCalcBox(box, spec) {
       v = (typeof laeEval === "function") ? laeEval(s) : null;
       p.push(o.label + ": " + (v === null ? "—" : laeFmt(v)));
     }
-    outEl.textContent = p.join("، ");
+    outEl.textContent = p.join(", ");
   }
   for (i = 0; i < spec.vars.length; i++) (function (vv) {
     var r = wsEl("div", ""), inp = document.createElement("input");
