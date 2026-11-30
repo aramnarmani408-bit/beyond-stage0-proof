@@ -77,3 +77,4 @@ function courseLinkShow(q, a) {
     chatArea.appendChild(box);
     return true;
 }
+
