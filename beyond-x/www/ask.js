@@ -1,6 +1,6 @@
 var retryEl = null;
 var stopBtn = null;
-// The demo-row pool + rotation counter (neon2.js is at the push limit).
+// Demo-row pool.
 var DEMO_KEY = "beyondx-demo-v1";
 var DEMO_POOL = ["د الفاتحې سورت وښیه", "زما د موبایل روغتیا وګوره", "انګلیسي زده کړم", "یو انځور جوړ کړه: غرونه", "۵ + ۳ څومره کېږي؟", "«سلام» په انګلیسي څه کېږي؟", "یو پروګرام ولیکه چې «سلام» چاپ کړي", "زما بیټرۍ څومره ده؟", "یو کوئز جوړ کړه", "د پښتو یو کتاب ولټوه", "«سلام» په غږ واوره", "یو ساده لوبه جوړ کړه"];
 function demoCount() {
@@ -16,7 +16,7 @@ function hideRetry() {
     if (chatArea) { try { chatArea.removeChild(retryEl); } catch (e) {} }
     retryEl = null;
 }
-// Phase 2 hooks (avatar.js).
+// Phase 2 hooks.
 function gs(s) { if (typeof setGenState === "function") setGenState(s); }
 function maybeWow() { if (typeof laeIsFirstAnswer === "function" && laeIsFirstAnswer() && typeof wowShow === "function") wowShow(); }
 function showRetry() {
@@ -33,14 +33,14 @@ function showRetry() {
 }
 async function askBeyond(question) {
     AppState.lastQuestion = question;
-    // L.A.E. local handling first — no gateway call for these.
+    // Local handling first.
     if (typeof laeCommand === "function" && laeCommand(question)) return;
-    // Phase 2: customization.
+    // Customization.
     if (typeof customCommand === "function" && customCommand(question)) return;
     if (isIdentityQuestion(question)) {
         setAction("ځواب ورکوم");
         addMessage("زه BEYOND X یم، د ارمان جوړ کړی هوښیار مرستیال یم.", "ai");
-        // REQ-ANSWER-007: the identity answer counts as the first answer.
+        // REQ-ANSWER-007: identity is the first answer.
         maybeWow();
         if (typeof laeMarkAnswered === "function") laeMarkAnswered();
         setAction("چمتو یم");
@@ -64,15 +64,17 @@ async function askBeyond(question) {
             text = await xChat(question, token);
         }
         setAction("ځواب ورکوم");
-        // L.A.E.: math answers are composed by the engine; else plain.
+        // Math answers are composed by the engine.
         var laeDone = false;
         if (typeof laeShow === "function") laeDone = laeShow(question, text);
-        if (!laeDone) {
+        if (!laeDone && text.trim().charAt(0) === "{" && (text.indexOf('"direct":') !== -1 || text.indexOf('"doing":') !== -1)) {
+            addMessage("ځواب نیمګړی راغی — بیا یې هڅه وکړه", "ai");
+            showRetry();
+        } else if (!laeDone) {
             addMessage(text, "ai");
             if (typeof universeOffer === "function") universeOffer(question, text);
         }
         if (typeof courseLinkShow === "function") courseLinkShow(question, text);
-        // The first answer (math or not) is now given.
         maybeWow();
         if (typeof laeMarkAnswered === "function") laeMarkAnswered();
         if (typeof afterAnswer === "function") afterAnswer();
