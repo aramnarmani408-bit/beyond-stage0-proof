@@ -1,7 +1,5 @@
-// Office Phase 1 (JD35): table data layer — refs, validation, money
-// sums, Markdown upgrade + exports. Formula engine is officeTableX.js;
-// render is officeTableY.js. Money sums in integer cents (R3): 0.1 +
-// 0.2 is exactly 0.3. No inner markup, no fetch, no eval, no window object.
+// Office Phase 1 (JD35): table data layer — refs, validation, money sums (R3 cents),
+// Markdown upgrade + exports. Engine officeTableX.js; render officeTableY.js.
 function officeRefName(c, r) { return String.fromCharCode(65 + c) + (r + 1); }
 function officeCellRef(s) {
   var m = /^([A-H])([1-9][0-9]*)$/.exec(s || "");
@@ -38,17 +36,12 @@ function officeTableNum(cell) {
   var v = (typeof cell.v === "number") ? cell.v : parseFloat(String(cell.v).replace(",", "."));
   return isNaN(v) ? null : v;
 }
-// One shared row extraction for all exports: header names + cell text.
+// Export rows: header (cols) first, then every data row; formula cells export COMPUTED values.
+// rows[0] is the header only if its cells match the col names or are empty.
 function officeTableRows(art) {
-  var out = [], data = art.data;
-  for (var r = 0; r < data.rows.length; r++) {
-    var row = [];
-    for (var c = 0; c < data.cols.length; c++) {
-      var cell = data.rows[r][c];
-      row.push(r === 0 ? String((data.cols[c] && data.cols[c].name) || cell.v || "") : String(cell.f || cell.v || ""));
-    }
-    out.push(row);
-  }
+  var d = art.data, cp = officeTableCompute(d), head = !!d.rows.length && d.rows[0].every(function (cell, c) { var v = String(cell.v || ""); return v === "" || v === String((d.cols[c] && d.cols[c].name) || ""); });
+  var out = [d.cols.map(function (x) { return String((x && x.name) || ""); })];
+  d.rows.forEach(function (row, r) { if (head && r === 0) return; out.push(row.map(function (cell, c) { var res = cp[officeRefName(c, r)]; return cell.f ? (res.err ? cell.f : String(res.v)) : String(cell.v || ""); })); });
   return out;
 }
 function officeTableCsvCell(s) {
