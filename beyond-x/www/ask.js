@@ -71,6 +71,7 @@ async function askBeyond(question) {
             addMessage(text, "ai");
             if (typeof universeOffer === "function") universeOffer(question, text);
         }
+        if (typeof courseLinkShow === "function") courseLinkShow(question);
         // The first answer (math or not) is now given.
         maybeWow();
         if (typeof laeMarkAnswered === "function") laeMarkAnswered();
