@@ -1,4 +1,3 @@
-// LAE P2: gateway rendering.
 var laeGwCurrent = null;
 var LAE_GW_STATES = ["verified", "supported", "uncertain", "unknown", "contradicted"];
 function laeGwBox(id, hide) {
@@ -37,7 +36,7 @@ function laeGwShowDoing() {
     while (box.firstChild) box.removeChild(box.firstChild);
     if (doing.type === "diagram") { if (typeof laeGwDiagram === "function") laeGwDiagram(doing.spec); return; }
     if (doing.type === "calculator") laeGwCalcBox(box, doing.spec);
-    else if (typeof laeGwQuizBox === "function") laeGwQuizBox(box, doing.spec);
+    else if (typeof laeGwQuizBox === "function") laeGwQuizBox(box, laeGwAdaptQuiz(doing.spec));
   }));
   laeActionEl = box;
 }
