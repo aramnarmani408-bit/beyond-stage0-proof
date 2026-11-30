@@ -45,7 +45,7 @@ function officeDocRead(box, art) {
 function officeDocRender(box, art) {
   wsClear(box);
   box.dir = "rtl";
-  var timer = null, dl = (typeof histDownload === "function") ? histDownload : null;
+  var timer = null, dl = (typeof histDownload === "function") ? function (f, t) { officeMarkExport(art, f.split(".").pop()); histDownload(f, t); } : null;
   var onEdit = function () { if (timer) clearTimeout(timer); timer = setTimeout(function () { officeDocRead(box, art); officeSave(art); }, 500); };
   var title = document.createElement("div");
   title.dataset.role = "title";
