@@ -1,5 +1,5 @@
 // BEYOND X part #208 (full): lazy loader part 3 — capability registry.
-// LAZY_GROUPS gains 13 groups (54 files); the first 18 LAZY_FILES stay
+// LAZY_GROUPS gains 14 groups (67 files); the first 18 LAZY_FILES stay
 // first (photows pin, §59). LAZY_FILES is built from the groups in load
 // order (images before vs: vsnlrun wraps the images panel). Loads after
 // lazyload2.js. No fetch, no inline HTML, no backticks, no window, no
@@ -17,7 +17,8 @@ LAZY_GROUPS.mobile = ["mobile.js", "mobilelib.js", "mobilegen.js", "mobilebridge
 LAZY_GROUPS.universe = ["lessonws.js", "designws.js", "designrender.js", "trainws.js", "codews.js", "decisionws.js"];
 LAZY_GROUPS.docws = ["docws.js", "docws2.js"];
 LAZY_GROUPS.filews = ["filews2.js"];
-["design3d", "islamic", "books", "images", "vs", "voice", "games", "language", "code", "mobile", "universe", "docws", "filews"].forEach(function (g) { LAZY_GROUPS[g].forEach(function (f) { LAZY_FILES.push(f); }); });
+LAZY_GROUPS.office = ["officeStore.js", "officeDoc.js", "officeDocX.js", "officeDocY.js", "officeTable.js", "officeTableX.js", "officeTableY.js", "officeSlides.js", "officeSlidesX.js", "officeEdit.js", "officeEditX.js", "officeShow.js", "officeShowX.js"];
+["design3d", "islamic", "books", "images", "vs", "voice", "games", "language", "code", "mobile", "universe", "docws", "filews", "office"].forEach(function (g) { LAZY_GROUPS[g].forEach(function (f) { LAZY_FILES.push(f); }); });
 var LAZY_CAP_GROUPS = {
   islamic: ["islamic"], books: ["books"], images: ["images"], voice: ["voice"], games: ["games"], polyglot: ["language"], programming: ["code"], mobile: ["mobile"],
   lesson: ["universe"], design: ["universe"], training: ["universe"], codews: ["universe", "code"], decision: ["universe"],
