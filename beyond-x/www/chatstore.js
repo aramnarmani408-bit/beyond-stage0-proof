@@ -15,12 +15,12 @@ function saveChat() {
     if (!Array.isArray(AppState.chats)) AppState.chats = [];
     var id = AppState.convId || "";
     if (!id) return;
-    var msgs = AppState.messages.slice(-CHAT_MAX);
+    var tr = memHistTrim(AppState.messages), msgs = tr.messages, dr = tr.dropped;
     var cs = AppState.chats, found = false;
     for (var i = 0; i < cs.length; i++) if (cs[i].id === id) {
-      cs[i].messages = msgs; cs[i].title = chatTitleOf(cs[i], i); cs[i].updated = Date.now(); found = true; break;
+      cs[i].messages = msgs; cs[i].dropped = dr; cs[i].title = chatTitleOf(cs[i], i); cs[i].updated = Date.now(); found = true; break;
     }
-    if (!found) cs.push({ id: id, title: chatTitleOf({ messages: msgs }, cs.length), messages: msgs, updated: Date.now() });
+    if (!found) cs.push({ id: id, title: chatTitleOf({ messages: msgs }, cs.length), messages: msgs, dropped: dr, updated: Date.now() });
     histPersist(cs, id);
   } catch (e) {}
 }
@@ -40,7 +40,7 @@ function loadChat() {
     AppState.chats = [];
     for (var i = 0; i < chats.length; i++) {
       var c = chats[i];
-      if (c && Array.isArray(c.messages)) AppState.chats.push({ id: c.id || ("conv-" + i), title: chatTitleOf(c, AppState.chats.length), messages: c.messages.slice(-CHAT_MAX), updated: c.updated || 0, pinned: !!c.pinned, archived: !!c.archived, renamed: !!c.renamed });
+      if (c && Array.isArray(c.messages)) AppState.chats.push({ id: c.id || ("conv-" + i), title: chatTitleOf(c, AppState.chats.length), messages: c.messages, dropped: c.dropped || 0, updated: c.updated || 0, pinned: !!c.pinned, archived: !!c.archived, renamed: !!c.renamed });
     }
     if (AppState.chats.length === 0) return false;
     var active = AppState.chats[AppState.chats.length - 1];
