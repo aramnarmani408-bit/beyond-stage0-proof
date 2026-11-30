@@ -1,11 +1,9 @@
 // BEYOND X part #208 (full): lazy loader part 6 — first-paint stubs
-// for the route + voice + mobile names first-paint code calls bare.
-// A stub loads its group, then hands over to the real function — only
-// if the load actually replaced it (the _lazyStub mark). voiceAudioEl
-// and NOUP are declared here so first-paint readers never hit an
-// undeclared name (voicett.js, attach.js). Loads after lazyload5.js.
-// No fetch, no inline HTML, no backticks, no window, no U+060C literal,
-// no backslash-u escape, no load listener.
+// for route + voice + mobile + office. A stub loads its group, then
+// hands over only if the load replaced it (_lazyStub mark). voiceAudioEl
+// and NOUP are declared here (voicett.js, attach.js). Loads after
+// lazyload5.js. No fetch, no inline HTML, no backticks, no window,
+// no U+060C literal, no backslash-u escape, no load listener.
 var voiceAudioEl = null;
 var NOUP = "پورته کول نشته.";
 function routeGames(q) {
@@ -66,3 +64,38 @@ function mobileShare(t, x) {
   }, function () {});
 }
 mobileShare._lazyStub = true;
+// Office Phase 1 (JD35): stubs + wraps (group "office").
+// The askBeyond wrap waits for the load, so questions with a
+// command word still reach the gateway.
+function officeShow(box, doing) {
+  lazyLoad("office").then(function () { if (!officeShow._lazyStub) officeShow(box, doing); }, function () { showToast("دفتر و نه شو"); });
+}
+officeShow._lazyStub = true;
+function officeOfficeCmd(q) {
+  return /بېرته|خوندي کړه|کاپي کړه|صادر|چاپ کړه|بولډ|ټینګ|ایټالیک|انډرلاین|روښانه|سرلیک|لیست|مجموع|بل سلایډ|مخکېنی سلایډ|وړاندې کړه|(قطار|کالم|سلایډ|نقطه|بلاک) ور اضافه کړه|دفتر/.test(String(q || ""));
+}
+var _askBeyond = askBeyond;
+askBeyond = function (q) {
+  if (typeof officeHook === "function") return officeHook(q) ? Promise.resolve() : _askBeyond(q);
+  if (officeOfficeCmd(q)) return lazyLoad("office").then(function () { return (typeof officeHook === "function" && officeHook(q)) ? undefined : _askBeyond(q); }, function () { return _askBeyond(q); });
+  return _askBeyond(q);
+};
+var _addMessage = addMessage;
+addMessage = function (t, who) {
+  var r = _addMessage(t, who);
+  if (who === "ai") {
+    if (typeof officeAttachUpgrades === "function") officeAttachUpgrades();
+    else if (t.indexOf("\n|") !== -1 || t.indexOf("\n#") !== -1) lazyLoad("office").then(function () { if (typeof officeAttachUpgrades === "function") officeAttachUpgrades(); });
+  }
+  return r;
+};
+var _renderChatMessages = renderChatMessages;
+renderChatMessages = function () {
+  _renderChatMessages();
+  if (typeof officeReattach === "function") officeReattach();
+  else {
+    var v;
+    try { v = localStorage.getItem("beyondx-office-v1"); } catch (e) {}
+    if (v && v.length > 2) lazyLoad("office").then(function () { if (typeof officeReattach === "function") officeReattach(); });
+  }
+};
