@@ -61,7 +61,8 @@ function isCourseRequest(q) {
     if (q.indexOf("لوست") !== -1 && q.indexOf("لوستل") === -1) return true;
     return false;
 }
-function courseLinkShow(q) {
+function courseLinkShow(q, a) {
+    if (typeof sceneVideoShow === "function") sceneVideoShow(q, a);
     if (!isCourseRequest(q)) return false;
     var chatArea = document.getElementById("chatArea");
     if (!chatArea) return false;
@@ -76,4 +77,3 @@ function courseLinkShow(q) {
     chatArea.appendChild(box);
     return true;
 }
-
