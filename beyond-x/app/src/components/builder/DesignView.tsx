@@ -55,9 +55,9 @@ export default function DesignView() {
     const inner = shapes
       .map((s) =>
         s.kind === 'rect'
-          ? `<rect x="${s.x}" y="${s.y}" width="${s.size}" height="${s.size}" fill="${s.fill}"/>
+          ? `<rect x="${s.x}" y="${s.y}" width="${s.size}" height="${s.size}" fill="${s.fill}"/>` + ''
           : s.kind === 'circle'
-            ? `<circle cx="${s.x}" cy="${s.y}" r="${s.size / 2}" fill="${s.fill}"/>
+            ? `<circle cx="${s.x}" cy="${s.y}" r="${s.size / 2}" fill="${s.fill}"/>` + ''
             : `<text x="${s.x}" y="${s.y}" font-size="${s.size}" fill="${s.fill}">${s.text}</text>`,
       )
       .join('')
