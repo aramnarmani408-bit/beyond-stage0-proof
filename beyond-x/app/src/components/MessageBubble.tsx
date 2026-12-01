@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Pencil, RotateCcw, Sparkles } from 'lucide-react'
 import type { ChatMessage } from '../lib/types'
-import { renderRich } from '../lib/richtext'
+import { renderMarkdown } from '../lib/markdown'
+import { asDoing } from '../lib/lae-types'
+import LaeView from './lae/LaeView'
 import { ActionBtn } from './ui/icon-btn'
 import MessageActions from './MessageActions'
 
@@ -65,7 +67,7 @@ export default function MessageBubble({
       <div className="flex justify-end px-4 py-1.5">
         <div className="max-w-[85%]">
           <div className="whitespace-pre-wrap break-words rounded-[18px] bg-surface px-3.5 py-2.5 text-[15.5px] leading-7 text-ink dark:bg-dark-surface dark:text-dark-ink">
-            {renderRich(text)}
+            {renderMarkdown(text)}
           </div>
           <div className="mt-1 flex justify-end gap-0.5">
             <ActionBtn label="کاپي" onClick={doCopy}>
@@ -107,11 +109,15 @@ export default function MessageBubble({
       </div>
       <div className="min-w-0 flex-1">
         <div className="whitespace-pre-wrap break-words text-[16.5px] leading-7 text-ink dark:text-dark-ink">
-          {renderRich(text)}
+          {renderMarkdown(text)}
           {stream && shown < message.text.length ? (
             <span className="ml-0.5 inline-block h-4 w-2 animate-pulse bg-accent align-middle" />
           ) : null}
         </div>
+        {(() => {
+          const d = asDoing(message.doing, message.doingSpec)
+          return d ? <LaeView doing={d} /> : null
+        })()}
         {message.imageUrl ? (
           <img
             src={message.imageUrl}
