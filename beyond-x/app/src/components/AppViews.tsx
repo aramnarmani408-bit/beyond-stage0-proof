@@ -1,0 +1,70 @@
+import ConversationView from './ConversationView'
+import HistoryView from './HistoryView'
+import HomeView from './HomeView'
+import ProfileView from './ProfileView'
+import type { Chat, GatewayStatus, Settings, View } from '../lib/types'
+
+/** The four views (split out of App.tsx, Guardian NF10: App.tsx was
+ *  over the push limit). All navigation lives in App; this file only
+ *  renders the active view. */
+
+export interface AppViewsProps {
+  view: View
+  chats: Chat[]
+  activeId: string | null
+  shownChat: Chat | null
+  sending: boolean
+  streamId: string | null
+  settings: Settings
+  status: GatewayStatus
+  onSuggestion: (t: string) => void
+  onSelectChat: (id: string) => void
+  onNewChat: () => void
+  onCopy: (t: string) => void
+  onRegenerate: () => void
+  onEdit: (t: string) => void
+  onRetry: () => void
+  onSpeak: (t: string) => void
+  onStreamDone: () => void
+  onDelete: (id: string) => void
+  onPin: (id: string) => void
+  onRename: (id: string, title: string) => void
+  onArchive: (id: string) => void
+  onShare: (id: string) => void
+  onSettingsChange: (s: Settings) => void
+}
+
+export default function AppViews(p: AppViewsProps) {
+  if (p.view === 'home')
+    return <HomeView chats={p.chats} onSuggestion={p.onSuggestion} onSelect={p.onSelectChat} />
+  if (p.view === 'conversation')
+    return (
+      <ConversationView
+        chat={p.shownChat}
+        sending={p.sending}
+        streamingId={p.streamId}
+        onCopy={p.onCopy}
+        onRegenerate={p.onRegenerate}
+        onEdit={p.onEdit}
+        onRetry={p.onRetry}
+        onSpeak={p.onSpeak}
+        onStreamDone={p.onStreamDone}
+        onSuggestion={p.onSuggestion}
+      />
+    )
+  if (p.view === 'history')
+    return (
+      <HistoryView
+        chats={p.chats}
+        activeId={p.activeId}
+        onSelect={p.onSelectChat}
+        onNew={p.onNewChat}
+        onDelete={p.onDelete}
+        onPin={p.onPin}
+        onRename={p.onRename}
+        onArchive={p.onArchive}
+        onShare={p.onShare}
+      />
+    )
+  return <ProfileView settings={p.settings} onSettingsChange={p.onSettingsChange} status={p.status} />
+}
