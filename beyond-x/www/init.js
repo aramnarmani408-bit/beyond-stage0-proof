@@ -1,4 +1,4 @@
-// BEYOND X module 85/85: init — element wiring + resume + polling (LAST)
+// BEYOND X module 89/89: init — element wiring + resume + polling (LAST)
 const drawerBtn = document.getElementById("drawerBtn");
 const drawer = document.getElementById("drawer");
 const newChatBtn = document.getElementById("newChatBtn");
@@ -36,7 +36,7 @@ if (errDetailsBtn) errDetailsBtn.addEventListener("click", showErrorDetails);
 if (sendBtn) sendBtn.addEventListener("click", sendQuestion);
 if (askInput) {
     askInput.addEventListener("keydown", e => {
-        if (e.key === "Enter") sendQuestion();
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendQuestion(); }
     });
 }
 
