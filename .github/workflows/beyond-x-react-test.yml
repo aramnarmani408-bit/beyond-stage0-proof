@@ -1,0 +1,115 @@
+# BEYOND X React test — cloud build workflow (JD38)
+# Builds beyond-x/app/ (React+Vite SPA) into a debug APK. appId com.beyondx.app.
+# workflow_dispatch ONLY (per-file pushes must not trigger auto-builds).
+# Same injected signing + apksigner gate as v11 (fixed keystore).
+# No lockfile is pushed (push route ~5KB/call), so install is `npm install`.
+# dist is never pushed; CI builds it.
+
+name: BEYOND X React test (debug APK)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_key:
+        description: "BEYOND build key"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Icon (arman's design, 2026-11-30): chunks -> launcher PNGs + icon-192.png.
+      - name: Install BEYOND X icon
+        working-directory: beyond-x
+        run: |
+          cat icon-source/chunk-*.txt | tr -d '[:space:]' | base64 -d > /tmp/beyondx-icon.webp
+          python3 -m pip install -q --break-system-packages pillow
+          python3 icon-source/gen_icons.py /tmp/beyondx-icon.webp android/app/src/main/res www
+          test $(find android/app/src/main/res -name '*.png' | wc -l) -eq 26
+          test -f www/icon-192.png
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install root dependencies (Capacitor CLI)
+        working-directory: beyond-x
+        run: npm install
+
+      - name: Install app dependencies
+        working-directory: beyond-x/app
+        run: npm install
+
+      - name: Build React SPA
+        working-directory: beyond-x/app
+        run: npm run build
+
+      # Repo config stays www (old fallback); only CI points at app/dist.
+      - name: Point Capacitor at the React build
+        working-directory: beyond-x
+        run: |
+          sed -i "s|webDir: 'www'|webDir: 'app/dist'|" capacitor.config.js
+          grep -q "webDir: 'app/dist'" capacitor.config.js
+          cp www/icon-192.png app/dist/icon-192.png
+          test -f app/dist/index.html
+
+      - name: Sync web assets
+        working-directory: beyond-x
+        run: npx cap sync android
+
+      - name: Set up JDK 21 (Capacitor 8 requires Java 21)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;34.0.0"
+
+      - name: Generate Gradle wrapper
+        working-directory: beyond-x/android
+        run: |
+          curl -fsSL -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradlew
+          curl -fsSL -o gradlew.bat https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradlew.bat
+          curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradle/wrapper/gradle-wrapper.jar
+
+      - name: Restore debug keystore
+        working-directory: beyond-x
+        run: |
+          mkdir -p ~/.android "${ANDROID_USER_HOME:-$HOME/.android}"
+          base64 -d android/debug.keystore.b64 > ~/.android/debug.keystore
+          base64 -d android/debug.keystore.b64 > "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
+          base64 -d android/debug.keystore.b64 > "$GITHUB_WORKSPACE/beyond-x/android/debug.keystore"
+          keytool -list -v -keystore "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" -storepass android -alias androiddebugkey
+
+      - name: Build debug APK
+        working-directory: beyond-x/android
+        run: |
+          chmod +x gradlew && ./gradlew assembleDebug --stacktrace \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/beyond-x/android/debug.keystore" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android
+
+      - name: Verify APK signature (fixed keystore)
+        working-directory: beyond-x/android
+        run: |
+          "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee /tmp/apksigner-certs.txt
+          tr -d ':' < /tmp/apksigner-certs.txt | grep -qi "4da19e3dc27c306f08b37bd7f792f74cbb0c9919618c81ee64e67c338ea3a84a"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: beyond-x-react-debug-apk
+          path: beyond-x/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
