@@ -4,7 +4,7 @@ import { analyzeImage, fileToB64, generateImage } from './gateway-extra'
 
 export interface SendResult {
   text: string
-  doing: string | null
+  doing: { type: string; spec?: unknown } | null
   imageUrl?: string
 }
 
@@ -19,11 +19,11 @@ export async function routeSend(
   if (file) {
     const { b64, mimeType } = await fileToB64(file)
     const answer = await analyzeImage(b64, mimeType, text || 'دا انځور تشریح کړه')
-    return { text: answer || 'انځور وڅېړل شو.', doing: 'image-analyze' }
+    return { text: answer || 'انځور وڅېړل شو.', doing: { type: 'image-analyze' } }
   }
   if (mode === 'image') {
     const url = await generateImage(text)
-    return { text: 'انځور جوړ شو.', doing: 'image', imageUrl: url }
+    return { text: 'انځور جوړ شو.', doing: { type: 'image' }, imageUrl: url }
   }
   const prefix =
     mode === 'deep'
@@ -32,5 +32,5 @@ export async function routeSend(
         ? 'څېړنه وکړه او له سرچینو سره ځواب راکړه: '
         : ''
   const r = await livingAnswer(prefix + text)
-  return { text: r.text, doing: r.doing?.type ?? null }
+  return { text: r.text, doing: r.doing ?? null }
 }
