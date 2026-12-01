@@ -8,6 +8,8 @@ export interface ChatMessage {
   text: string
   createdAt: number
   doing?: string | null
+  /** Full living-answer spec ({type, spec}) when doing is a doing type. */
+  doingSpec?: unknown
   imageUrl?: string
 }
 
