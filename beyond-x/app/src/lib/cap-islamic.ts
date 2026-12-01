@@ -22,7 +22,21 @@ export async function islamicAsk(message: string): Promise<IslamicAskResult> {
 
 export interface QuranHit { ref: string; surah: number; ayah: number; text: string }
 export async function quranSearch(q: string): Promise<{ results: QuranHit[] }> {
-  return capCall<{ results: QuranHit[] }>('GET', '/quran/search?q=' + encodeURIComponent(q))
+  // The gateway returns the match text as `snippet`, not `text`
+  // (live-proved 2026-12-01) — map it, or every result button is empty.
+  type RawHit = { ref: string; surah: number; ayah: number; snippet?: string; text?: string }
+  const r = await capCall<{ results: RawHit[] }>(
+    'GET',
+    '/quran/search?q=' + encodeURIComponent(q),
+  )
+  return {
+    results: (r.results || []).map((h) => ({
+      ref: h.ref,
+      surah: h.surah,
+      ayah: h.ayah,
+      text: h.text ?? h.snippet ?? '',
+    })),
+  }
 }
 
 export interface QuranAyahResult {
