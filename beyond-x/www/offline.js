@@ -2,9 +2,9 @@
 var OFF_QUEUE_KEY="beyondx-offline-queue-v1",OFF_FLUSHING=false;
 var OFF_CSS="#offBanner{display:none;padding:8px;background:#FEF3C7;color:#92400E}#offBanner button{margin:0 6px}";
 if(typeof document!=="undefined"&&document.head&&!document.getElementById("offStyle")){var offst=document.createElement("style");offst.id="offStyle";offst.textContent=OFF_CSS;document.head.appendChild(offst);}
-function offIsOffline(){if(typeof navigator!=="undefined"&&navigator.onLine===false)return true;return typeof gatewayState!=="undefined"&&gatewayState.status==="offline";}
+function offIsOffline(){return typeof navigator!=="undefined"&&navigator.onLine===false;}
 function offBanner(){if(typeof document==="undefined")return null;var b=document.getElementById("offBanner");if(b)return b;var c=document.getElementById("chatPanel"),a=document.getElementById("chatArea");if(!c||!a)return null;b=document.createElement("div");b.id="offBanner";var t=document.createElement("span");t.id="offBannerText";b.appendChild(t);var r=document.createElement("button");r.id="offRetryBtn";r.textContent="بیا وګوره";r.addEventListener("click",function(){if(typeof checkGateway==="function")checkGateway();offFlush();});b.appendChild(r);c.insertBefore(b,a);return b;}
-function offUpdate(){var b=offBanner();if(!b)return;var n=offQueueCount(),t=document.getElementById("offBannerText");if(t)t.textContent="انټرنیټ نشته — زاړه چټونه او حافظه کار کوي."+(n?" "+n+" ساتل شوې پوښتنې.":"");b.style.display=offIsOffline()?"block":"none";}
+function offUpdate(){var b=offBanner();if(!b)return;var n=offQueueCount(),t=document.getElementById("offBannerText");var dev=offIsOffline();var svc=!dev&&gatewayState.status==="offline";if(t)t.textContent=dev?"انټرنیټ نشته — زاړه چټونه او حافظه کار کوي."+(n?" "+n+" ساتل شوې پوښتنې.":""):"انټرنیټ دې کار کوي، خدمت نشته.";b.style.display=(dev||svc)?"block":"none";}
 function offQueueLoad(){try{var q=JSON.parse(localStorage.getItem(OFF_QUEUE_KEY)||"[]");return Array.isArray(q)?q:[];}catch(e){return[];}}
 function offQueueSave(q){try{localStorage.setItem(OFF_QUEUE_KEY,JSON.stringify(q));}catch(e){}}
 function offQueueCount(){return offQueueLoad().length;}
