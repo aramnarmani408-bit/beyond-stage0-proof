@@ -2,7 +2,7 @@
 // example + the recent strip. A row keeps the question as its text,
 // so taps send real questions. (Moved here from neon2.js.)
 var DEMO_ICONS = ["📖", "📱", "🔤", "🖼", "🔢", "🔤", "💻", "🔋", "❓", "📚", "🔊", "🎮"];
-var HOME_CSS = "#welcome{text-align:center;font-size:20px;padding:32px 0 8px}#demoBox{padding:8px 0}.demo-row{display:flex;align-items:center;gap:10px;padding:12px 14px;margin:6px 0;border:1px solid var(--bd);border-radius:12px;cursor:pointer;background:var(--sf);color:var(--tx)}.demo-row:hover{border-color:var(--ac)}.demo-ic{font-size:18px;flex:none}";
+var HOME_CSS = "#welcome{text-align:center;font-size:18px;padding:16px 16px 4px}#demoBox{padding:8px 0}.demo-row{display:flex;align-items:center;gap:10px;padding:12px 14px;margin:6px 0;border:1px solid var(--bd);border-radius:12px;cursor:pointer;background:var(--sf);color:var(--tx)}.demo-row:hover{border-color:var(--ac)}.demo-ic{font-size:18px;flex:none}";
 if (typeof document !== "undefined" && document.head && !document.getElementById("homeStyle")) {
   var hmst = document.createElement("style");
   hmst.id = "homeStyle";
