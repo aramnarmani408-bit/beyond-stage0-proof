@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react'
 import AppShell from './components/AppShell'
+import AppViews from './components/AppViews'
 import Header from './components/Header'
 import ComposerArea, { type ComposerSeed } from './components/ComposerArea'
-import ConversationView from './components/ConversationView'
-import HistoryView from './components/HistoryView'
-import ProfileView from './components/ProfileView'
-import HomeView from './components/HomeView'
 import { demoChat } from './lib/demo'
 import { loadSettings, saveSettings } from './lib/store'
 import { useChats } from './lib/useChats'
@@ -14,13 +11,13 @@ import { useSend } from './lib/useSend'
 import { useShare } from './lib/useShare'
 import { useToast } from './lib/useToast'
 import { useVoice } from './lib/useVoice'
-import type { Chat, Mode, Settings, View } from './lib/types'
+import type { Mode, Settings, View } from './lib/types'
 
 export default function App() {
   const params = new URLSearchParams(window.location.search)
   const demoMode = params.get('demo') === '1'
   const viewParam = params.get('view')
-  const startView: View = (
+  const startView = (
     ['conversation', 'history', 'profile'].includes(viewParam ?? '')
       ? viewParam
       : 'home'
@@ -39,7 +36,7 @@ export default function App() {
     addMessage,
   } = useChats()
   const status = useGatewayStatus()
-  const [demo] = useState<Chat | null>(() => (demoMode ? demoChat() : null))
+  const [demo] = useState(() => (demoMode ? demoChat() : null))
   const [view, setView] = useState<View>(startView)
   const [mode, setMode] = useState<Mode>(null)
   const [seed, setSeed] = useState<ComposerSeed | null>(null)
@@ -72,6 +69,18 @@ export default function App() {
     setView('conversation')
   }
 
+  // Sending from home must open the new conversation (otherwise the
+  // user message and the answer land in a chat the user never sees).
+  const sendGo = (t: string, f?: File | null) => {
+    setView('conversation')
+    void send(t, f)
+  }
+
+  const selectChatGo = (id: string) => {
+    select(id)
+    setView('conversation')
+  }
+
   const shownChat = active ?? (demoMode && view === 'conversation' ? demo : null)
   const showComposer = view === 'home' || view === 'conversation'
 
@@ -94,7 +103,7 @@ export default function App() {
             sending={sending}
             mode={mode}
             onModeChange={setMode}
-            onSend={(t, f) => void send(t, f)}
+            onSend={sendGo}
             onStop={stop}
             onMic={toggleMic}
             micState={micState}
@@ -104,52 +113,34 @@ export default function App() {
         ) : undefined
       }
     >
-      {view === 'home' && (
-        <HomeView
-          chats={chats}
-          onSuggestion={(t) => void send(t)}
-          onSelect={(id) => {
-            select(id)
-            setView('conversation')
-          }}
-        />
-      )}
-      {view === 'conversation' && (
-        <ConversationView
-          chat={shownChat}
-          sending={sending}
-          streamingId={streamId}
-          onCopy={copy}
-          onRegenerate={regenerate}
-          onEdit={(t) => setSeed({ text: t, n: Date.now() })}
-          onRetry={retry}
-          onSpeak={speak}
-          onStreamDone={() => setStreamId(null)}
-          onSuggestion={(t) => void send(t)}
-        />
-      )}
-      {view === 'history' && (
-        <HistoryView
-          chats={chats}
-          activeId={activeId}
-          onSelect={(id) => {
-            select(id)
-            setView('conversation')
-          }}
-          onNew={newChatGo}
-          onDelete={(id) => {
-            remove(id)
-            toast('خبرې ړنګې شوې')
-          }}
-          onPin={pin}
-          onRename={rename}
-          onArchive={archive}
-          onShare={(id) => shareChat(chats, id)}
-        />
-      )}
-      {view === 'profile' && (
-        <ProfileView settings={settings} onSettingsChange={setSettings} status={status} />
-      )}
+      <AppViews
+        view={view}
+        chats={chats}
+        activeId={activeId}
+        shownChat={shownChat}
+        sending={sending}
+        streamId={streamId}
+        settings={settings}
+        status={status}
+        onSuggestion={sendGo}
+        onSelectChat={selectChatGo}
+        onNewChat={newChatGo}
+        onCopy={copy}
+        onRegenerate={regenerate}
+        onEdit={(t) => setSeed({ text: t, n: Date.now() })}
+        onRetry={retry}
+        onSpeak={speak}
+        onStreamDone={() => setStreamId(null)}
+        onDelete={(id) => {
+          remove(id)
+          toast('خبرې ړنګې شوې')
+        }}
+        onPin={pin}
+        onRename={rename}
+        onArchive={archive}
+        onShare={(id) => shareChat(chats, id)}
+        onSettingsChange={setSettings}
+      />
     </AppShell>
   )
 }
