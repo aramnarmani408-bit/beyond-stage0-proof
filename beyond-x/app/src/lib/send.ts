@@ -1,0 +1,36 @@
+import type { Mode } from './types'
+import { livingAnswer } from './gateway'
+import { analyzeImage, fileToB64, generateImage } from './gateway-extra'
+
+export interface SendResult {
+  text: string
+  doing: string | null
+  imageUrl?: string
+}
+
+/** Send router (old router.js sendQuestion → handleRequest, rebuilt).
+ *  Mode is a prompt prefix only — no separate backend route (Phase 0 finding).
+ *  Image mode and attached images use the real /images/* routes. */
+export async function routeSend(
+  text: string,
+  mode: Mode,
+  file?: File | null,
+): Promise<SendResult> {
+  if (file) {
+    const { b64, mimeType } = await fileToB64(file)
+    const answer = await analyzeImage(b64, mimeType, text || 'دا انځور تشریح کړه')
+    return { text: answer || 'انځور وڅېړل شو.', doing: 'image-analyze' }
+  }
+  if (mode === 'image') {
+    const url = await generateImage(text)
+    return { text: 'انځور جوړ شو.', doing: 'image', imageUrl: url }
+  }
+  const prefix =
+    mode === 'deep'
+      ? 'ژور فکر وکړه او په تفصیل سره ځواب راکړه: '
+      : mode === 'research'
+        ? 'څېړنه وکړه او له سرچینو سره ځواب راکړه: '
+        : ''
+  const r = await livingAnswer(prefix + text)
+  return { text: r.text, doing: r.doing?.type ?? null }
+}
