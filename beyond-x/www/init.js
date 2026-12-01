@@ -1,4 +1,4 @@
-// BEYOND X module 89/89: init — element wiring + resume + polling (LAST)
+// BEYOND X module 94/94: init — element wiring + resume + polling (LAST)
 const drawerBtn = document.getElementById("drawerBtn");
 const drawer = document.getElementById("drawer");
 const newChatBtn = document.getElementById("newChatBtn");
