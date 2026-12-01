@@ -9,11 +9,7 @@ function d37Ask(q) {
 }
 function d37QuickClear() {
   D37_QUICK = "";
-  var row = d37El("d37Quick");
-  if (row) for (var i = 0; i < row.children.length; i++) {
-    var b = row.children[i];
-    if (b.classList) b.classList.remove("on");
-  }
+  if (typeof d38ModeSync === "function") d38ModeSync("");
 }
 function d37QuickSet(mode) {
   D37_QUICK = mode;
@@ -26,11 +22,7 @@ function d37QuickSet(mode) {
     inp._d37Starter = starter;
     if (inp.focus) inp.focus();
   }
-  var row = d37El("d37Quick");
-  if (row) for (var j = 0; j < row.children.length; j++) {
-    var b = row.children[j];
-    if (b.classList) b.classList.toggle("on", b._d37Mode === mode);
-  }
+  if (typeof d38ModeSync === "function") d38ModeSync(mode);
 }
 function d37BuildHome() {
   var cp = d37El("chatPanel"), ca = d37El("chatArea");
@@ -40,26 +32,21 @@ function d37BuildHome() {
   home.className = "d37-home";
   var grid = document.createElement("div");
   grid.className = "d37-chips";
-  D37_CHIPS.forEach(function (c) {
-    grid.appendChild(d37Btn(c[0], c[1], 20, function () { d37Ask(c[2]); }, "d37-chip d37-btn"));
+  var picks = (typeof d38PickChips === "function") ? d38PickChips() : [D37_CHIPS[0], D37_CHIPS[3]];
+  picks.forEach(function (c) {
+    var fn = c[3] ? c[3] : function () { d37Ask(c[2]); };
+    grid.appendChild(d37Btn(c[0], c[1], 20, fn, "d37-chip d37-btn"));
   });
   home.appendChild(grid);
   cp.insertBefore(home, ca);
   return home;
 }
 function d37BuildQuick() {
-  var cp = d37El("chatPanel"), ia = d37El("inputArea");
-  if (!cp || !ia || d37El("d37Quick")) return null;
-  var row = document.createElement("div");
-  row.id = "d37Quick";
-  row.className = "d37-quick";
-  D37_QUICK_DEFS.forEach(function (q) {
-    var b = d37Btn(q[1], q[2], 16, function () { d37QuickSet(q[0]); }, "d37-btn");
-    b._d37Mode = q[0];
-    row.appendChild(b);
-  });
-  cp.insertBefore(row, ia);
-  return row;
+  // Phase 2 (REQ-QUICK-001 resolved): the permanent 3-mode row is gone.
+  // Modes live behind the one small options control beside the composer
+  // (d38BuildModeBtn + d38OpenModeSheet); d37QuickSet/Clear keep the
+  // state machine + starter drafting and sync the mode indicator.
+  return null;
 }
 function d37BuildHistory() {
   var m = d37El("main");
