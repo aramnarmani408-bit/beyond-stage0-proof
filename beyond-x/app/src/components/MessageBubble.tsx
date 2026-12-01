@@ -4,6 +4,7 @@ import type { ChatMessage } from '../lib/types'
 import { renderMarkdown } from '../lib/markdown'
 import { asDoing } from '../lib/lae-types'
 import LaeView from './lae/LaeView'
+import BuilderView, { isBuilderDoing } from './builder/BuilderView'
 import { ActionBtn } from './ui/icon-btn'
 import MessageActions from './MessageActions'
 
@@ -115,6 +116,8 @@ export default function MessageBubble({
           ) : null}
         </div>
         {(() => {
+          if (isBuilderDoing(message.doing))
+            return <BuilderView doing={message.doing} spec={message.doingSpec} />
           const d = asDoing(message.doing, message.doingSpec)
           return d ? <LaeView doing={d} /> : null
         })()}
