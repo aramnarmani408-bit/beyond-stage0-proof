@@ -1,9 +1,14 @@
-# BEYOND X test — cloud build workflow (v9)
+# BEYOND X test — cloud build workflow (v11)
 # Builds beyond-x/ (Capacitor) into a debug APK. appId com.beyondx.app.
 # v7: fixed debug keystore.
 # v8: diagnostic — verify keystore + signingReport.
 # v9: restore to $ANDROID_USER_HOME too.
 # v10: real BEYOND X icon (from icon-source/ chunks).
+# v11: explicit injected signing (fixed keystore) + apksigner fingerprint gate.
+#   v10 builds signed with a FRESH debug key (Gradle ignored the restored
+#   keystore); v11 forces the fixed keystore and FAILS the build unless the
+#   APK cert SHA-256 equals the fixed fingerprint 4D:A1:9E:3D:C2:7C:30:6F:
+#   08:B3:7B:D7:F7:92:F7:4C:BB:0C:99:19:61:8C:81:EE:64:E6:7C:33:8E:A3:A8:4A.
 
 name: BEYOND X test (debug APK)
 
@@ -62,7 +67,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: "platform-tools build-tools;34.0.0"
 
       - name: Generate Gradle wrapper
         working-directory: beyond-x/android
@@ -78,11 +83,23 @@ jobs:
           mkdir -p ~/.android "${ANDROID_USER_HOME:-$HOME/.android}"
           base64 -d android/debug.keystore.b64 > ~/.android/debug.keystore
           base64 -d android/debug.keystore.b64 > "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
+          base64 -d android/debug.keystore.b64 > "$GITHUB_WORKSPACE/beyond-x/android/debug.keystore"
           keytool -list -v -keystore "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" -storepass android -alias androiddebugkey
 
       - name: Build debug APK
         working-directory: beyond-x/android
-        run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
+        run: |
+          chmod +x gradlew && ./gradlew assembleDebug --stacktrace \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/beyond-x/android/debug.keystore" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android
+
+      - name: Verify APK signature (fixed keystore)
+        working-directory: beyond-x/android
+        run: |
+          "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee /tmp/apksigner-certs.txt
+          tr -d ':' < /tmp/apksigner-certs.txt | grep -qi "4da19e3dc27c306f08b37bd7f792f74cbb0c9919618c81ee64e67c338ea3a84a"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
