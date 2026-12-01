@@ -1,5 +1,7 @@
 import { History, Plus, Sparkles } from 'lucide-react'
 import type { GatewayStatus } from '../lib/types'
+import { useOfflineQueue } from '../lib/offline-queue'
+import { laeFmt } from '../lib/lae-math'
 
 interface HeaderProps {
   status: GatewayStatus
@@ -26,6 +28,7 @@ export default function Header({
   onOpenProfile,
 }: HeaderProps) {
   const line = sending ? sendingText ?? 'ځواب لیکل کېږي…' : STATUS_PS[status.state]
+  const queued = useOfflineQueue()
   const dot =
     status.state === 'online'
       ? 'bg-accent'
@@ -33,6 +36,7 @@ export default function Header({
         ? 'bg-amber-500'
         : 'bg-red-500'
   return (
+    <>
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-white px-3 dark:border-dark-surface dark:bg-dark-bg">
       <button
         onClick={onOpenProfile}
@@ -65,5 +69,16 @@ export default function Header({
         <Plus className="h-5 w-5" />
       </button>
     </header>
+    {status.state === 'offline' ? (
+      <div className="flex shrink-0 items-center justify-center gap-1.5 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-center text-[13px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <span>آفلاین یې — انټرنیټ نشته</span>
+        {queued > 0 ? (
+          <span>· {laeFmt(queued)} پیغام په کتار کې</span>
+        ) : (
+          <span>· پیغامونه په کتار کې ساتل کېږي</span>
+        )}
+      </div>
+    ) : null}
+    </>
   )
 }
