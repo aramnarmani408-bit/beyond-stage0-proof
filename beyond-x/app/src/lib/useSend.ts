@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Chat, ChatMessage, Mode } from './types'
 import { cancelInFlight, clearSession } from './gateway'
+import { enqueueOffline, useOfflineFlush } from './offline-queue'
 import { routeSend } from './send'
 import { uid } from './store'
 
@@ -14,10 +15,19 @@ export interface UseSendOpts {
   clearFile?: () => void
 }
 
+/** The queued-notice message, shown when a send is stored offline. */
+function offlineMsg(): ChatMessage {
+  return {
+    id: uid(),
+    role: 'assistant',
+    text: 'آفلاین یې — پیغام په کتار کې وساتل شو. کله چې انټرنیټ راشي، په خپله استول کېږي.',
+    createdAt: Date.now(),
+  }
+}
+
 /** Send pipeline: user message → routeSend (gateway) → assistant message.
- *  Stop aborts the in-flight request (AbortController). A session expiry
- *  clears the cached token and retries once. Errors render as a retryable
- *  message, never as a silent failure. */
+ *  Stop aborts the in-flight request. Session expiry clears the token
+ *  and retries once. Errors render as a retryable message. */
 export function useSend(opts: UseSendOpts) {
   const optsRef = useRef(opts)
   optsRef.current = opts
@@ -34,7 +44,7 @@ export function useSend(opts: UseSendOpts) {
     const t = text.trim()
     const file = fileOverride !== undefined ? fileOverride : (o.getFile?.() ?? null)
     if (!t && !file) return
-    const chat = o.active ?? o.create(t || 'انځور')
+    const chat = o.active ?? o.create()
     const gen = ++genRef.current
     o.addMessage(chat.id, {
       id: uid(),
@@ -43,6 +53,11 @@ export function useSend(opts: UseSendOpts) {
       createdAt: Date.now(),
     })
     if (fileOverride === undefined) o.clearFile?.()
+    if (!file && !navigator.onLine) {
+      enqueueOffline(t)
+      o.addMessage(chat.id, offlineMsg())
+      return
+    }
     setSending(true)
     setSendingText('ځواب لیکل کېږي…')
     const runOnce = async () => {
@@ -53,7 +68,8 @@ export function useSend(opts: UseSendOpts) {
         role: 'assistant',
         text: r.text,
         createdAt: Date.now(),
-        doing: r.doing,
+        doing: r.doing?.type ?? null,
+        doingSpec: r.doing?.spec ?? null,
         imageUrl: r.imageUrl,
       }
       o.addMessage(chat.id, asst)
@@ -73,6 +89,15 @@ export function useSend(opts: UseSendOpts) {
         }
       }
       if (gen !== genRef.current) return
+      if (
+        !navigator.onLine ||
+        e instanceof TypeError ||
+        (e instanceof Error && /fetch|network|Failed to fetch/i.test(e.message))
+      ) {
+        enqueueOffline(t)
+        o.addMessage(chat.id, offlineMsg())
+        return
+      }
       o.addMessage(chat.id, {
         id: uid(),
         role: 'assistant',
@@ -88,6 +113,8 @@ export function useSend(opts: UseSendOpts) {
       }
     }
   }, [])
+
+  useOfflineFlush(send)
 
   const stop = useCallback(() => {
     genRef.current++
@@ -105,7 +132,8 @@ export function useSend(opts: UseSendOpts) {
     if (idx < 0) return
     const keep = c.messages.length - idx
     const lastUser = c.messages[keep - 1]
-    o.setMessages(c.id, c.messages.slice(0, keep))
+    // keep-1 drops the question too; send() re-adds it once (NF8).
+    o.setMessages(c.id, c.messages.slice(0, keep - 1))
     setStreamId(null)
     void send(lastUser.text)
   }, [sending, send])
