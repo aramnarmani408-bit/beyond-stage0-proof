@@ -1,6 +1,7 @@
 import type { Mode } from './types'
 import { livingAnswer } from './gateway'
 import { analyzeImage, fileToB64, generateImage } from './gateway-extra'
+import { detectBuilderIntent } from './builder-intent'
 
 export interface SendResult {
   text: string
@@ -25,6 +26,10 @@ export async function routeSend(
     const url = await generateImage(text)
     return { text: 'انځور جوړ شو.', doing: { type: 'image' }, imageUrl: url }
   }
+  // Builder intents (code / website / app → APK / browser / panels)
+  // route to their views; everything else is a living answer.
+  const b = detectBuilderIntent(text)
+  if (b) return { text: b.reply, doing: { type: b.doing, spec: b.spec } }
   const prefix =
     mode === 'deep'
       ? 'ژور فکر وکړه او په تفصیل سره ځواب راکړه: '
