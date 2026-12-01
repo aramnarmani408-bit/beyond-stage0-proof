@@ -1,6 +1,11 @@
+/** VITE_GATEWAY_BASE / VITE_GATEWAY_ORIGIN override the gateway origin
+ *  at build time (local QA proxy) — production builds leave them unset
+ *  and use the real gateway. */
 export const GATEWAY_BASE =
+  (import.meta.env.VITE_GATEWAY_BASE as string | undefined) ||
   'https://beyond-build-gateway.aramnarmani408.workers.dev/api/v1/x'
 export const GATEWAY_ORIGIN =
+  (import.meta.env.VITE_GATEWAY_ORIGIN as string | undefined) ||
   'https://beyond-build-gateway.aramnarmani408.workers.dev'
 export const BACKEND_BASE = 'https://beyondx-backend.aramnarmani408.workers.dev'
 export const APP_VERSION = '0.1.0'
