@@ -1,0 +1,33 @@
+export type Role = 'user' | 'assistant'
+export type Mode = 'deep' | 'research' | 'image' | null
+export type View = 'home' | 'conversation' | 'history' | 'profile'
+
+export interface ChatMessage {
+  id: string
+  role: Role
+  text: string
+  createdAt: number
+  doing?: string | null
+  imageUrl?: string
+}
+
+export interface Chat {
+  id: string
+  title: string
+  messages: ChatMessage[]
+  createdAt: number
+  updatedAt: number
+  pinned?: boolean
+  archived?: boolean
+}
+
+export interface GatewayStatus {
+  state: 'online' | 'degraded' | 'offline' | 'connecting'
+  checkedAt: number
+}
+
+export interface Settings {
+  theme: 'light' | 'dark' | 'system'
+  language: 'ps' | 'en'
+  memory: boolean
+}
