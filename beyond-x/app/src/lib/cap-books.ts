@@ -23,10 +23,15 @@ export async function booksSearch(
   )
 }
 
+export interface BookGrade {
+  pass: boolean
+  first?: { script: string; tokens: number; cleanRatio: number; contam: number; common: number; pass: boolean }
+  middle?: { script: string; tokens: number; cleanRatio: number; contam: number; common: number; pass: boolean }
+}
 export interface BookResolveResult {
   ia: string
   title: string
-  author: string
+  author: string[] // gateway returns an array (live-proved 2026-12-01)
   language: string
   accessRestricted: boolean
   file: string
@@ -34,8 +39,8 @@ export interface BookResolveResult {
   totalPagesEstimate: number
   readable: boolean
   reason: string
-  reasonText: string
-  grade: string
+  reasonText: string | null
+  grade: BookGrade | null // gateway returns {pass, first, middle} (live-proved)
 }
 export async function booksResolve(ia: string, file: string): Promise<BookResolveResult> {
   const r = await capCall<BookResolveResult>(
