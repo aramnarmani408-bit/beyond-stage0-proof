@@ -10,7 +10,7 @@ const tableRow = (l: string): string[] | null => {
   if (!t.startsWith('|') || !t.endsWith('|')) return null
   return t.slice(1, -1).split('|').map((c) => c.trim())
 }
-const isSep = (l: string): boolean => /^\|[\s:|-]+\|?$/.test(l.trim()) && l.includes('-')
+const isSep = (l: string): boolean => /^\|?[\s:|-]+\|?$/.test(l.trim()) && l.includes('-')
 
 export function renderMarkdown(text: string): ReactNode {
   const lines = (text || '').split('\n')
