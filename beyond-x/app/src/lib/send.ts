@@ -1,8 +1,9 @@
-import type { Mode } from './types'
+import type { ChatMessage, Mode } from './types'
 import type { LongExplanation } from './lae-types'
 import { livingAnswer } from './gateway'
 import { analyzeImage, fileToB64, generateImage } from './gateway-extra'
 import { detectBuilderIntent } from './builder-intent'
+import { buildHistoryText } from './history'
 
 export interface SendResult {
   text: string
@@ -19,26 +20,45 @@ export async function routeSend(
   text: string,
   mode: Mode,
   file?: File | null,
+  /** (c) JD39 P0: the chat BEFORE the current question (useSend passes
+   *  the pre-add snapshot); null/empty = no history (memory toggle off). */
+  history?: ChatMessage[] | null,
 ): Promise<SendResult> {
   if (file) {
     const { b64, mimeType } = await fileToB64(file)
     const answer = await analyzeImage(b64, mimeType, text || 'دا انځور تشریح کړه')
     return { text: answer || 'انځور وڅېړل شو.', doing: { type: 'image-analyze' } }
   }
+  // (b) JD39 P0: builder intents are checked BEFORE image mode — with
+  // image mode left on, a program/website/app request must still reach
+  // the builder; only a non-builder request falls through to image mode.
+  const b = detectBuilderIntent(text)
+  if (b) {
+    // (d) JD39 P0: an icon/logo intent generates an image — 'image' is
+    // not a builder doing (BuilderView only handles code/website/
+    // appbuilder/browser/panel), so it renders via the living-answer
+    // path like image mode, and MessageBubble shows message.imageUrl.
+    if (b.doing === 'image') {
+      const url = await generateImage(String(b.spec.prompt ?? text))
+      return { text: 'انځور جوړ شو.', doing: { type: 'image' }, imageUrl: url }
+    }
+    return { text: b.reply, doing: { type: b.doing, spec: b.spec } }
+  }
   if (mode === 'image') {
     const url = await generateImage(text)
     return { text: 'انځور جوړ شو.', doing: { type: 'image' }, imageUrl: url }
   }
-  // Builder intents (code / website / app → APK / browser / panels)
-  // route to their views; everything else is a living answer.
-  const b = detectBuilderIntent(text)
-  if (b) return { text: b.reply, doing: { type: b.doing, spec: b.spec } }
   const prefix =
     mode === 'deep'
       ? 'ژور فکر وکړه او په تفصیل سره ځواب راکړه: '
       : mode === 'research'
         ? 'څېړنه وکړه او له سرچینو سره ځواب راکړه: '
         : ''
-  const r = await livingAnswer(prefix + text)
+  const q = prefix + text
+  // (c) JD39 P0: the living answer carries the chat history (when the
+  // memory toggle is on) — prefixed in the vanilla app's format
+  // (memhist.js), so the model sees the earlier messages. No history =
+  // the plain question, exactly as before.
+  const r = await livingAnswer(history?.length ? buildHistoryText(history, q) : q)
   return { text: r.text, doing: r.doing ?? null, longExplanation: r.longExplanation ?? null }
 }
