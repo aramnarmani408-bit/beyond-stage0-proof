@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { codeGenerate } from '../../lib/cap-code'
 import { saveBuilt, downloadText } from '../../lib/builder-store'
+import { createRecord, getActiveProject } from '../../lib/project-record'
+import { recordFiles } from '../../lib/project-versions'
 import { Box, Btn, Input, Area, Err, Note, CodeBlock } from './panel-ui'
 
 /** Website builder: generate a working site, preview it live in-chat
@@ -38,6 +40,8 @@ export default function WebsiteView({ spec }: { spec: Record<string, unknown> })
       if (!next) throw new Error(r.reason || 'خالي ځواب — بیا هڅه وکړه')
       setHtml(next)
       setSaved(false)
+      const rec = getActiveProject() ?? createRecord(title, 'website', p)
+      recordFiles(rec.manifest.projectId, [{ path: 'index.html', content: next }])
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'نامعلومه تېروتنه')
     } finally {
