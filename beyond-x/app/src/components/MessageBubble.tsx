@@ -118,8 +118,7 @@ export default function MessageBubble({
         {(() => {
           if (isBuilderDoing(message.doing))
             return <BuilderView doing={message.doing} spec={message.doingSpec} />
-          const d = asDoing(message.doing, message.doingSpec)
-          return d ? <LaeView doing={d} /> : null
+          return <LaeView doing={asDoing(message.doing, message.doingSpec)} longExplanation={message.longExplanation} />
         })()}
         {message.imageUrl ? (
           <img
