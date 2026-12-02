@@ -13,6 +13,18 @@ export interface AppBuildResult {
   reason?: string | null
 }
 
+/** Stage 1 (JD40 R1): explicit APK authorization. The app sends this
+ *  with every build request; the gateway REQUIRES it and re-checks it
+ *  before CI dispatch. A retry reuses the same requestId (no duplicate
+ *  job). A new project version needs a new requestId. */
+export interface ApkAuthorization {
+  projectId: string
+  projectVersion: number
+  target: 'android'
+  userConfirmed: boolean
+  requestId: string
+}
+
 export interface AppBuildFile {
   path: string
   content: string
@@ -22,8 +34,13 @@ export async function appBuildRequest(
   name: string,
   description: string,
   files: AppBuildFile[],
+  authorization?: ApkAuthorization,
 ): Promise<AppBuildResult> {
-  return capCall<AppBuildResult>('POST', '/app-builds', { name, description, files })
+  return capCall<AppBuildResult>(
+    'POST',
+    '/app-builds',
+    authorization ? { name, description, files, authorization } : { name, description, files },
+  )
 }
 
 export interface AppBuildStatus {
