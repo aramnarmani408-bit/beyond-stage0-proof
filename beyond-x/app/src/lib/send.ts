@@ -4,6 +4,7 @@ import { livingAnswer } from './gateway'
 import { analyzeImage, fileToB64, generateImage } from './gateway-extra'
 import { detectBuilderIntent } from './builder-intent'
 import { buildHistoryText } from './history'
+import { uid } from './store'
 
 export interface SendResult {
   text: string
@@ -11,6 +12,20 @@ export interface SendResult {
   /** Q1 (JD35): structured long explanation, null when absent. */
   longExplanation?: LongExplanation | null
   imageUrl?: string
+}
+
+/** Shared assistant-message construction (useSend + plan confirm). */
+export function toAssistantMessage(r: SendResult): ChatMessage {
+  return {
+    id: uid(),
+    role: 'assistant',
+    text: r.text,
+    createdAt: Date.now(),
+    doing: r.doing?.type ?? null,
+    doingSpec: r.doing?.spec ?? null,
+    longExplanation: r.longExplanation ?? null,
+    imageUrl: r.imageUrl,
+  }
 }
 
 /** Send router (old router.js sendQuestion → handleRequest, rebuilt).
