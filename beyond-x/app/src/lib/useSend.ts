@@ -11,11 +11,12 @@ export interface UseSendOpts {
   addMessage: (id: string, m: ChatMessage) => void
   setMessages: (id: string, m: ChatMessage[]) => void
   mode: Mode
+  /** (c) JD39 P0: memory toggle — false = no history sent. */
+  memory?: boolean
   getFile?: () => File | null
   clearFile?: () => void
 }
 
-/** The queued-notice message, shown when a send is stored offline. */
 function offlineMsg(): ChatMessage {
   return {
     id: uid(),
@@ -25,9 +26,8 @@ function offlineMsg(): ChatMessage {
   }
 }
 
-/** Send pipeline: user message → routeSend (gateway) → assistant message.
- *  Stop aborts the in-flight request. Session expiry clears the token
- *  and retries once. Errors render as a retryable message. */
+/** Send pipeline: user message → routeSend → assistant message.
+ *  Stop aborts; session expiry clears the token and retries once. */
 export function useSend(opts: UseSendOpts) {
   const optsRef = useRef(opts)
   optsRef.current = opts
@@ -61,7 +61,8 @@ export function useSend(opts: UseSendOpts) {
     setSending(true)
     setSendingText('ځواب لیکل کېږي…')
     const runOnce = async () => {
-      const r = await routeSend(t, o.mode, file)
+      // (c) JD39 P0: chat is the pre-add snapshot; its messages are the history.
+      const r = await routeSend(t, o.mode, file, o.memory === false ? null : chat.messages)
       if (gen !== genRef.current) return
       const asst: ChatMessage = {
         id: uid(),
@@ -86,7 +87,7 @@ export function useSend(opts: UseSendOpts) {
           await runOnce()
           return
         } catch {
-          /* fall through to the error message */
+          /* fall through */
         }
       }
       if (gen !== genRef.current) return
@@ -133,7 +134,7 @@ export function useSend(opts: UseSendOpts) {
     if (idx < 0) return
     const keep = c.messages.length - idx
     const lastUser = c.messages[keep - 1]
-    // keep-1 drops the question too; send() re-adds it once (NF8).
+    // keep-1 drops the question; send() re-adds it (NF8).
     o.setMessages(c.id, c.messages.slice(0, keep - 1))
     setStreamId(null)
     void send(lastUser.text)
