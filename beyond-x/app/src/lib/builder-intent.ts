@@ -47,7 +47,7 @@ export function detectBuilderIntent(text: string): BuilderIntent | null {
     return {
       doing: 'website',
       spec: { prompt: t },
-      reply: 'ویب پاڼه جوړېږي — لاندې یې وګوره.',
+      reply: 'ویب پاڼه جوړېږي — لاندې یې ژوندی وګوره.',
     }
   if ((/کوډ|پروګرام|پایتون|\bcode\b|\bprogram\b|python|javascript/i.test(t)) && req(t))
     return {
