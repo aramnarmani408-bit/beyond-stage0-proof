@@ -46,6 +46,18 @@ export function useChats() {
     [patch],
   )
 
+  /** JD41 Stage 1: patch one message in place (the stream updates
+   *  the growing answer without rebuilding the message list). */
+  const updateMessage = useCallback(
+    (id: string, msgId: string, p: Partial<ChatMessage>) =>
+      patch(id, (c) => ({
+        ...c,
+        messages: c.messages.map((m) => (m.id === msgId ? { ...m, ...p } : m)),
+        updatedAt: Date.now(),
+      })),
+    [patch],
+  )
+
   const addMessage = useCallback(
     (id: string, m: ChatMessage) => {
       patch(id, (c) => ({
@@ -73,5 +85,6 @@ export function useChats() {
     rename,
     setMessages,
     addMessage,
+    updateMessage,
   }
 }
