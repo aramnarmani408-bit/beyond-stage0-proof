@@ -1,9 +1,11 @@
 import { GATEWAY_BASE, guestSession } from './gateway'
 
-async function authed(path: string, body: unknown, ms = 60000): Promise<unknown> {
+async function authed(path: string, body: unknown, ms = 60000, signal?: AbortSignal): Promise<unknown> {
   const t = await guestSession()
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), ms)
+  const onExt = () => ctrl.abort()
+  signal?.addEventListener('abort', onExt)
   try {
     const r = await fetch(GATEWAY_BASE + path, {
       method: 'POST',
@@ -15,6 +17,7 @@ async function authed(path: string, body: unknown, ms = 60000): Promise<unknown>
     return (await r.json()) as unknown
   } finally {
     clearTimeout(timer)
+    signal?.removeEventListener('abort', onExt)
   }
 }
 
@@ -51,8 +54,8 @@ export async function transcribeAudio(b64: string, mimeType: string): Promise<st
   return r.text ?? r.transcript ?? ''
 }
 
-export async function speakText(text: string, lang = 'ps'): Promise<string> {
-  const raw = (await authed('/voice/speak', { text, lang })) as {
+export async function speakText(text: string, lang = 'ps', signal?: AbortSignal): Promise<string> {
+  const raw = (await authed('/voice/speak', { text, lang }, 60000, signal)) as {
     response?: { audio?: string; mimeType?: string }
     audio?: string
     mimeType?: string
