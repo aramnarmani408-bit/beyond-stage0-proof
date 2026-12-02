@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { codeGenerate, codeLanguages, type CodeLanguage } from '../../lib/cap-code'
 import { LANG_NAMES, RUNNABLE, fileExt } from '../../lib/code-langs'
 import { saveBuilt, downloadText } from '../../lib/builder-store'
+import { recordCodeFile } from '../../lib/project-versions'
 import { renderMarkdown } from '../../lib/markdown'
 import { Box, Btn, Area, Err, CodeBlock } from './panel-ui'
 import CodeRun from './CodeRun'
 import LangSelect from './LangSelect'
 
-/** Programming view: generate / explain / fix / convert + run + fix loop. */
+/** Programming: generate / explain / fix / convert + run + fix. */
 
 type Task = 'generate' | 'explain' | 'fix' | 'convert'
 const LABEL: Record<Task, string> = {
@@ -66,6 +67,7 @@ export default function CodeView({ spec }: { spec: Record<string, unknown> }) {
       if (next) setCode(next)
       setExplanation(r.explanation || '')
       setSaved(false)
+      if (next) recordCodeFile(lang, next, prompt)
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'نامعلومه تېروتنه')
     } finally {
