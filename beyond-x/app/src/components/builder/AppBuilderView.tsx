@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { codeGenerate } from '../../lib/cap-code'
-import { appBuildRequest, pollAppBuild, type AppBuildStatus } from '../../lib/cap-appbuild'
 import { saveBuilt } from '../../lib/builder-store'
+import { createRecord, getActiveProject } from '../../lib/project-record'
+import { recordFiles } from '../../lib/project-versions'
 import { Box, Btn, Input, Area, Err, Note } from './panel-ui'
-import AppBuildStatusView, { type BuildStep } from './AppBuildStatus'
+import ApkSection from './ApkSection'
 
-/** APK builder: describe an app → generate it → preview live →
- *  build APK → status → download link. The build backend is a
- *  separate spec (jd38-appbuild-backend-spec.md) the parent wires;
- *  until it lands, the "build APK" step shows the honest pending state. */
+/** APK builder: describe an app → generate it → preview live. The
+ *  preview is the end of building. The APK is a SEPARATE, explicit
+ *  step (JD40 R1) — see ApkSection. The single-file HTML generator is
+ *  the Stage 0 baseline and keeps working. */
 
 export default function AppBuilderView({ spec }: { spec: Record<string, unknown> }) {
   const [name, setName] = useState('')
@@ -16,9 +17,9 @@ export default function AppBuilderView({ spec }: { spec: Record<string, unknown>
   const [html, setHtml] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [step, setStep] = useState<BuildStep>('describe')
-  const [build, setBuild] = useState<AppBuildStatus | null>(null)
+  const [preview, setPreview] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [version, setVersion] = useState(1)
 
   async function generate() {
     if (!desc.trim()) {
@@ -35,32 +36,13 @@ export default function AppBuilderView({ spec }: { spec: Record<string, unknown>
       const next = r.patch || r.code || ''
       if (!next) throw new Error(r.reason || 'خالي ځواب — بیا هڅه وکړه')
       setHtml(next)
-      setStep('preview')
+      setPreview(true)
       setSaved(false)
+      const rec = getActiveProject() ?? createRecord(name.trim() || 'زما اپ', 'app', desc)
+      const saved_rec = recordFiles(rec.manifest.projectId, [{ path: 'index.html', content: next }])
+      if (saved_rec) setVersion(saved_rec.manifest.version)
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'نامعلومه تېروتنه')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function buildApk() {
-    const appName = name.trim() || 'زما اپ'
-    setBusy(true)
-    setErr('')
-    setStep('building')
-    try {
-      const r = await appBuildRequest(appName, desc, [{ path: 'index.html', content: html }])
-      const s = await pollAppBuild(r.build_id, setBuild)
-      setBuild(s)
-      setStep(s.status === 'ready' ? 'done' : 'building')
-      if (s.status === 'failed') setErr(s.reason || 'جوړول ناکام شول')
-    } catch (e) {
-      if (e instanceof Error && /NotFound|404/.test(e.message)) setStep('pending')
-      else {
-        setErr(e instanceof Error ? e.message : 'نامعلومه تېروتنه')
-        setStep('preview')
-      }
     } finally {
       setBusy(false)
     }
@@ -74,25 +56,20 @@ export default function AppBuilderView({ spec }: { spec: Record<string, unknown>
         <Btn primary onClick={generate} disabled={busy}>
           {busy ? 'جوړېږي…' : html ? 'بیا جوړ کړه' : 'اپ جوړ کړه'}
         </Btn>
-        {step === 'preview' && html && (
-          <>
-            <Btn
-              onClick={() => {
-                saveBuilt({ kind: 'app', title: (name || 'زما اپ').slice(0, 60), content: html })
-                setSaved(true)
-              }}
-              disabled={saved}
-            >
-              {saved ? 'خوندي شو ✓' : 'خوندي کړه'}
-            </Btn>
-            <Btn primary onClick={buildApk} disabled={busy}>
-              APK جوړ کړه
-            </Btn>
-          </>
+        {preview && html && (
+          <Btn
+            onClick={() => {
+              saveBuilt({ kind: 'app', title: (name || 'زما اپ').slice(0, 60), content: html })
+              setSaved(true)
+            }}
+            disabled={saved}
+          >
+            {saved ? 'خوندي شو ✓' : 'خوندي کړه'}
+          </Btn>
         )}
       </div>
       {err && <Err msg={err} />}
-      {html && step !== 'describe' && (
+      {html && preview && (
         <iframe
           title={name || 'اپ'}
           srcDoc={html}
@@ -100,8 +77,8 @@ export default function AppBuilderView({ spec }: { spec: Record<string, unknown>
           className="h-[420px] w-full rounded-xl border border-line bg-white"
         />
       )}
-      <AppBuildStatusView step={step} build={build} name={name} />
-      <Note>اپ لومړی ژوندی جوړېږي او ښودل کېږي، بیا APK ترې جوړېږي — هماغه لاره چې د BEYOND X خپل APK ترې جوړېږي.</Note>
+      {html && preview && <ApkSection name={name} desc={desc} html={html} version={version} />}
+      <Note>اپ لومړی ژوندی جوړېږي او ښودل کېږي؛ APK یوازې ستا په تایید جوړېږي — هماغه لاره چې د BEYOND X خپل APK ترې جوړېږي.</Note>
     </Box>
   )
 }
