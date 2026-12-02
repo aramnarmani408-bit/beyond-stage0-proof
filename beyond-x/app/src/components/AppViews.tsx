@@ -1,8 +1,10 @@
+import { useEffect } from 'react'
 import ConversationView from './ConversationView'
 import HistoryView from './HistoryView'
 import HomeView from './HomeView'
 import ProfileView from './ProfileView'
 import type { Chat, GatewayStatus, Settings, View } from '../lib/types'
+import { COURSE_BUILD_EVENT } from '../lib/lae-types'
 
 /** The four views (split out of App.tsx, Guardian NF10: App.tsx was
  *  over the push limit). All navigation lives in App; this file only
@@ -35,6 +37,18 @@ export interface AppViewsProps {
 }
 
 export default function AppViews(p: AppViewsProps) {
+  // Q2 (JD35): the build-on-request channel. A non-created course card
+  // (CourseView) dispatches COURSE_BUILD_EVENT with its title; the
+  // request is sent as a normal user message, so the gateway builds
+  // the course and returns it as a `created` doing.
+  useEffect(() => {
+    const onBuild = (e: Event) => {
+      const t = (e as CustomEvent<{ title?: string }>).detail?.title
+      if (t) p.onSuggestion('دا کورس جوړ کړه: ' + t)
+    }
+    window.addEventListener(COURSE_BUILD_EVENT, onBuild)
+    return () => window.removeEventListener(COURSE_BUILD_EVENT, onBuild)
+  }, [p.onSuggestion])
   if (p.view === 'home')
     return <HomeView chats={p.chats} onSuggestion={p.onSuggestion} onSelect={p.onSelectChat} />
   if (p.view === 'conversation')
