@@ -28,7 +28,7 @@ export interface StreamHandlers {
  *  pre-text failure (session/401, network, non-200) so the caller
  *  can fall back to the non-streaming route. An abort (Stop) or a
  *  mid-stream failure is reported via onError, never thrown. */
- export async function streamLivingAnswer(
+export async function streamLivingAnswer(
   q: string,
   h: StreamHandlers,
 ): Promise<{ emittedAny: boolean; completed: boolean }> {
