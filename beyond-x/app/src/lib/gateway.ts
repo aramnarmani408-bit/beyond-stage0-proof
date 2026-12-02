@@ -132,7 +132,7 @@ export async function livingAnswer(text: string): Promise<LaeResult> {
   if (!r.ok) throw new Error('living-answer ' + r.status)
   const j = (await r.json()) as {
     response?: {
-      lae?: { doing?: { type?: string; spec?: unknown } | null; text?: string; longExplanation?: unknown }
+      lae?: { doing?: { type: string; spec?: unknown } | null; text?: string; longExplanation?: unknown }
       text?: string
     }
     execution?: { lane?: string; model?: string }
