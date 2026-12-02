@@ -1,3 +1,5 @@
+import { asLongExplanation, type LongExplanation } from './lae-types'
+
 /** VITE_GATEWAY_BASE / VITE_GATEWAY_ORIGIN override the gateway origin
  *  at build time (local QA proxy) — production builds leave them unset
  *  and use the real gateway. */
@@ -105,6 +107,8 @@ export async function sendChat(text: string): Promise<ChatReply> {
 export interface LaeResult {
   doing: { type: string; spec?: unknown } | null
   text: string
+  /** Q1 (JD35): structured long explanation, null when absent (old style). */
+  longExplanation?: LongExplanation | null
   lane?: string
   model?: string
   usedGlobal?: number
@@ -128,7 +132,7 @@ export async function livingAnswer(text: string): Promise<LaeResult> {
   if (!r.ok) throw new Error('living-answer ' + r.status)
   const j = (await r.json()) as {
     response?: {
-      lae?: { doing?: { type: string; spec?: unknown } | null; text?: string }
+      lae?: { doing?: { type: string; spec?: unknown } | null; text?: string; longExplanation?: unknown }
       text?: string
     }
     execution?: { lane?: string; model?: string }
@@ -137,6 +141,7 @@ export async function livingAnswer(text: string): Promise<LaeResult> {
   return {
     doing: j.response?.lae?.doing ?? null,
     text: j.response?.lae?.text ?? j.response?.text ?? '',
+    longExplanation: asLongExplanation(j.response?.lae?.longExplanation),
     lane: j.execution?.lane,
     model: j.execution?.model,
     usedGlobal: j.usage?.used_global,
