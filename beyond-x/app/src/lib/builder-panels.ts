@@ -31,6 +31,23 @@ const REPLIES: Record<PanelKind, string> = {
   math: 'ریاضي پرانیستل شوه — حساب وکړه، واحدونه بدل کړه.',
 }
 
+/** Words for a thing to BUILD (program/app/website). If one of these is
+ *  present with a build verb, «ډیزاین» is a QUALITY of that thing — the
+ *  shapes tool must NOT hijack the request. The design panel only fires
+ *  for a pure shapes/drawing request (e.g. «شکلونه جوړ کړه»،
+ *  «ډیزاین سټوډیو», «SVG جوړ کړه»). «پرو[ګږ]رام» covers both of arman's
+ *  spellings (ږ and ګ). */
+const BUILD_TARGET = /پرو[ګږ]رام|\bprogram\b|اپلیکیشن|اپلکیشن|ویب\s*پاڼه|ویبسایټ|سایټ|website|web\s?page|web\s?site/i
+const BUILD_APP_TOKEN = /(^|[\s،؛:.!?])اپ([\s،؛:.!?]|$)/
+function isBuildRequest(t: string): boolean {
+  return (BUILD_TARGET.test(t) || BUILD_APP_TOKEN.test(t)) && BUILD_VERB.test(t)
+}
+
+/** The shapes tool: «ډیزاین» (design), SVG, or «شکل/شکلونه» (shape/
+ *  shapes) as a standalone word — NOT inside «مشکل» (problem). */
+const DESIGN_WORD = /ډیزاین|design|svg/i
+const SHAPE_TOKEN = /(^|[\s،؛:.!?])(شکل|شکلونه)([\s،؛:.!?]|$)/
+
 export function panelReply(panel: PanelKind): string {
   return REPLIES[panel]
 }
@@ -43,7 +60,7 @@ export function detectPanel(t: string): PanelKind | null {
   if (/فورم|عریضه|درخواست|bridge/i.test(t) && req(t)) return 'bridge'
   if (/موبایل.*(کنټرول|معلومات|وضعیت)|تلیفون.*معلومات/i.test(t)) return 'mobile'
   if (/پرېکړه|decision/i.test(t) && req(t)) return 'decision'
-  if (/ډیزاین|design/i.test(t) && req(t)) return 'design'
+  if ((DESIGN_WORD.test(t) || SHAPE_TOKEN.test(t)) && req(t) && !isBuildRequest(t)) return 'design'
   if (/تمرین|practice/i.test(t) && req(t)) return 'training'
   if (/زما فایلونه|my files|فایلونه.*وښیه/i.test(t)) return 'files'
   if (/ښکلی کتاب|په ښکلي|ornate/i.test(t)) return 'ornate'
