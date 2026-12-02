@@ -44,7 +44,7 @@ export default function App() {
   const { toastMsg, toast } = useToast()
 
   const { sending, sendingText, streamId, setStreamId, send, stop, regenerate, retry } =
-    useSend({ active, create, addMessage, setMessages, mode })
+    useSend({ active, create, addMessage, setMessages, mode, memory: settings.memory })
 
   const { copy, speak, shareChat } = useShare(toast)
 
