@@ -1,9 +1,13 @@
 import { useState } from 'react'
-import { Check, Copy, RefreshCw, ThumbsDown, ThumbsUp, Volume2 } from 'lucide-react'
+import { Check, Copy, Loader2, RefreshCw, ThumbsDown, ThumbsUp, Volume2 } from 'lucide-react'
 import { ActionBtn } from './ui/icon-btn'
+import { useSpeakState, buildSpeakTextFromParts, flattenLongExplanation } from '../lib/speak'
+import type { LongExplanation } from '../lib/lae-types'
 
 interface MessageActionsProps {
   text: string
+  /** R10: the longExplanation — the voice reads it too. */
+  longExplanation?: LongExplanation | null
   isLastAssistant?: boolean
   onCopy: (t: string) => void
   onRegenerate?: () => void
@@ -14,6 +18,7 @@ interface MessageActionsProps {
  *  + vote state so MessageBubble stays under the push envelope. */
 export default function MessageActions({
   text,
+  longExplanation,
   isLastAssistant,
   onCopy,
   onRegenerate,
@@ -21,6 +26,7 @@ export default function MessageActions({
 }: MessageActionsProps) {
   const [copied, setCopied] = useState(false)
   const [vote, setVote] = useState<'up' | 'down' | null>(null)
+  const speakState = useSpeakState()
   const doCopy = () => {
     onCopy(text)
     setCopied(true)
@@ -37,8 +43,15 @@ export default function MessageActions({
         </ActionBtn>
       ) : null}
       {onSpeak ? (
-        <ActionBtn label="واورئ" onClick={() => onSpeak(text)}>
-          <Volume2 className="h-4 w-4" />
+        <ActionBtn
+          label={speakState === 'loading' ? 'غږېږي…' : speakState === 'playing' ? 'غږېږي — بیا ووهه' : 'واورئ'}
+          onClick={() => onSpeak(buildSpeakTextFromParts(text, flattenLongExplanation(longExplanation)))}
+        >
+          {speakState === 'loading' ? (
+            <Loader2 className="h-4 w-4 animate-spin text-accent" />
+          ) : (
+            <Volume2 className="h-4 w-4" />
+          )}
         </ActionBtn>
       ) : null}
       <ActionBtn
