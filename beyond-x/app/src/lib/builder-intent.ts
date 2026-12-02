@@ -3,9 +3,9 @@ import { detectPanel, panelReply } from './builder-panels'
 /** Builder intent detection (chat → builder doing). First match wins.
  *  Only REQUESTS route here (a build verb or a request phrase must be
  *  present) — plain questions ("ویب پاڼه څه ده؟") fall through to
- *  living-answer. Order: appbuilder > website > code > browser > panel. */
+ *  living-answer. Order: icon > appbuilder > website > code > browser > panel. */
 
-export type BuilderDoing = 'code' | 'website' | 'appbuilder' | 'browser' | 'panel'
+export type BuilderDoing = 'code' | 'website' | 'appbuilder' | 'browser' | 'panel' | 'image'
 
 export interface BuilderIntent {
   doing: BuilderDoing
@@ -30,6 +30,13 @@ const APP_TOKEN = /(^|[\s،؛:.!?])اپ([\s،؛:.!?]|$)/
 export function detectBuilderIntent(text: string): BuilderIntent | null {
   const t = text.trim()
   if (!t) return null
+  // (d) JD39 P0: icon/logo intent — checked FIRST. An icon ask must NOT
+  // fall through to the diagram doing (empty rect) or to the app builder
+  // (an icon request mentioning «اپ» is still an icon, not an app; app
+  // requests contain no icon words, so icon-first is safe). Gated by
+  // req() so a plain question («لوګو څه دی؟») falls through.
+  if (req(t) && /(لوګو|ایکون|آیکون|نښان)/.test(t))
+    return { doing: 'image', spec: { prompt: t, logo: true }, reply: 'انځور جوړ شو.' }
   if ((APP_WORD.test(t) || APP_TOKEN.test(t)) && BUILD_VERB.test(t))
     return {
       doing: 'appbuilder',
@@ -40,7 +47,7 @@ export function detectBuilderIntent(text: string): BuilderIntent | null {
     return {
       doing: 'website',
       spec: { prompt: t },
-      reply: 'ویب پاڼه جوړېږي — لاندې یې ژوندی وګوره.',
+      reply: 'ویب پاڼه جوړېږي — لاندې یې وګوره.',
     }
   if ((/کوډ|پروګرام|پایتون|\bcode\b|\bprogram\b|python|javascript/i.test(t)) && req(t))
     return {
