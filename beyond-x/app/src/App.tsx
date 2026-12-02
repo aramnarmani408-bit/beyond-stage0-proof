@@ -34,6 +34,7 @@ export default function App() {
     rename,
     setMessages,
     addMessage,
+    updateMessage,
   } = useChats()
   const status = useGatewayStatus()
   const [demo] = useState(() => (demoMode ? demoChat() : null))
@@ -44,7 +45,7 @@ export default function App() {
   const { toastMsg, toast } = useToast()
 
   const { sending, sendingText, streamId, setStreamId, send, stop, regenerate, retry } =
-    useSend({ active, create, addMessage, setMessages, mode, memory: settings.memory })
+    useSend({ active, create, addMessage, setMessages, updateMessage, mode, memory: settings.memory })
 
   const { copy, speak, shareChat } = useShare(toast)
 
