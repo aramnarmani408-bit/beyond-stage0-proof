@@ -1,8 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Chat, ChatMessage, Mode } from './types'
+import { makePlanMessage } from './types'
 import { cancelInFlight, clearSession } from './gateway'
 import { enqueueOffline, useOfflineFlush } from './offline-queue'
-import { routeSend } from './send'
+import { routeSend, toAssistantMessage } from './send'
+import { needsPlanCard } from './plan-card'
+import { usePlanListener } from './usePlanListener'
 import { uid } from './store'
 
 export interface UseSendOpts {
@@ -11,7 +14,6 @@ export interface UseSendOpts {
   addMessage: (id: string, m: ChatMessage) => void
   setMessages: (id: string, m: ChatMessage[]) => void
   mode: Mode
-  /** (c) JD39 P0: memory toggle — false = no history sent. */
   memory?: boolean
   getFile?: () => File | null
   clearFile?: () => void
@@ -58,22 +60,18 @@ export function useSend(opts: UseSendOpts) {
       o.addMessage(chat.id, offlineMsg())
       return
     }
+    // P1: a creation request waits for one tap on its plan card.
+    const plan = !file ? needsPlanCard(t) : null
+    if (plan) {
+      o.addMessage(chat.id, makePlanMessage(plan))
+      return
+    }
     setSending(true)
     setSendingText('ځواب لیکل کېږي…')
     const runOnce = async () => {
-      // (c) JD39 P0: chat is the pre-add snapshot; its messages are the history.
       const r = await routeSend(t, o.mode, file, o.memory === false ? null : chat.messages)
       if (gen !== genRef.current) return
-      const asst: ChatMessage = {
-        id: uid(),
-        role: 'assistant',
-        text: r.text,
-        createdAt: Date.now(),
-        doing: r.doing?.type ?? null,
-        doingSpec: r.doing?.spec ?? null,
-        longExplanation: r.longExplanation ?? null,
-        imageUrl: r.imageUrl,
-      }
+      const asst = toAssistantMessage(r)
       o.addMessage(chat.id, asst)
       setStreamId(asst.id)
     }
@@ -118,6 +116,9 @@ export function useSend(opts: UseSendOpts) {
 
   useOfflineFlush(send)
 
+  // P1: the plan card's taps reach the pipeline.
+  usePlanListener(optsRef, setSending, setSendingText, setStreamId)
+
   const stop = useCallback(() => {
     genRef.current++
     cancelInFlight()
@@ -134,7 +135,6 @@ export function useSend(opts: UseSendOpts) {
     if (idx < 0) return
     const keep = c.messages.length - idx
     const lastUser = c.messages[keep - 1]
-    // keep-1 drops the question; send() re-adds it (NF8).
     o.setMessages(c.id, c.messages.slice(0, keep - 1))
     setStreamId(null)
     void send(lastUser.text)
