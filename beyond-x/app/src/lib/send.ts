@@ -1,4 +1,5 @@
 import type { Mode } from './types'
+import type { LongExplanation } from './lae-types'
 import { livingAnswer } from './gateway'
 import { analyzeImage, fileToB64, generateImage } from './gateway-extra'
 import { detectBuilderIntent } from './builder-intent'
@@ -6,6 +7,8 @@ import { detectBuilderIntent } from './builder-intent'
 export interface SendResult {
   text: string
   doing: { type: string; spec?: unknown } | null
+  /** Q1 (JD35): structured long explanation, null when absent. */
+  longExplanation?: LongExplanation | null
   imageUrl?: string
 }
 
@@ -37,5 +40,5 @@ export async function routeSend(
         ? 'څېړنه وکړه او له سرچینو سره ځواب راکړه: '
         : ''
   const r = await livingAnswer(prefix + text)
-  return { text: r.text, doing: r.doing ?? null }
+  return { text: r.text, doing: r.doing ?? null, longExplanation: r.longExplanation ?? null }
 }
