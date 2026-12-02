@@ -70,6 +70,7 @@ export function useSend(opts: UseSendOpts) {
         createdAt: Date.now(),
         doing: r.doing?.type ?? null,
         doingSpec: r.doing?.spec ?? null,
+        longExplanation: r.longExplanation ?? null,
         imageUrl: r.imageUrl,
       }
       o.addMessage(chat.id, asst)
