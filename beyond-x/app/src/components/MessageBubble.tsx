@@ -32,29 +32,32 @@ export default function MessageBubble({
   onSpeak,
   onStreamDone,
 }: MessageBubbleProps) {
-  const [shown, setShown] = useState(stream ? 0 : message.text.length)
+  const len = message.text.length
+  const [shown, setShown] = useState(stream ? 0 : len)
   const [copied, setCopied] = useState(false)
   const [done, setDone] = useState(false)
 
   useEffect(() => {
-    setShown(stream ? 0 : message.text.length)
+    setShown(stream ? 0 : len)
     setDone(false)
   }, [message.id, stream])
 
   useEffect(() => {
-    if (!stream || shown >= message.text.length) return
-    const t = setTimeout(() => setShown((s) => Math.min(message.text.length, s + 12)), 16)
+    if (!stream || shown >= len) return
+    const t = setTimeout(() => setShown((s) => Math.min(len, s + 12)), 16)
     return () => clearTimeout(t)
-  }, [stream, shown, message.text])
+  }, [stream, shown, len])
 
   useEffect(() => {
-    if (stream && shown >= message.text.length && !done) {
+    if (stream && shown >= len && !done) {
       setDone(true)
       onStreamDone?.()
     }
-  }, [stream, shown, message.text.length, done, onStreamDone])
+  }, [stream, shown, len, done, onStreamDone])
 
   const text = stream ? message.text.slice(0, shown) : message.text
+  // JD41: streamed = one continuous answer.
+  const le = message.streamed ? null : message.longExplanation
   const doCopy = () => {
     onCopy(message.text)
     setCopied(true)
@@ -109,7 +112,7 @@ export default function MessageBubble({
       <div className="min-w-0 flex-1">
         <div className="whitespace-pre-wrap break-words text-[16.5px] leading-7 text-ink dark:text-dark-ink">
           {renderMarkdown(text)}
-          {stream && shown < message.text.length ? (
+          {stream && shown < len ? (
             <span className="ml-0.5 inline-block h-4 w-2 animate-pulse bg-accent align-middle" />
           ) : null}
         </div>
@@ -117,12 +120,12 @@ export default function MessageBubble({
         {(() => {
           if (isBuilderDoing(message.doing))
             return <BuilderView doing={message.doing} spec={message.doingSpec} />
-          return <LaeView doing={asDoing(message.doing, message.doingSpec)} longExplanation={message.longExplanation} />
+          return <LaeView doing={asDoing(message.doing, message.doingSpec)} longExplanation={le} />
         })()}
         {message.imageUrl ? (
           <img src={message.imageUrl} alt="جوړ شوی انځور" className="mt-2 max-h-80 w-full rounded-xl object-cover" />
         ) : null}
-        <MessageActions text={message.text} longExplanation={message.longExplanation} isLastAssistant={isLastAssistant} onCopy={onCopy} onRegenerate={onRegenerate} onSpeak={onSpeak} />
+        <MessageActions text={message.text} longExplanation={le} streamState={message.streamState} isLastAssistant={isLastAssistant} onCopy={onCopy} onRegenerate={onRegenerate} onRetry={onRetry} onSpeak={onSpeak} />
       </div>
     </div>
   )
