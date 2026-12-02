@@ -43,7 +43,7 @@ async function timedFetch(
 }
 
 /** Chat/living-answer calls share one abortable controller (stop button). */
-function inflightFetch(url: string, init: RequestInit, ms: number): Promise<Response> {
+export function inflightFetch(url: string, init: RequestInit, ms: number): Promise<Response> {
   const ctrl = new AbortController()
   inflight = ctrl
   return timedFetch(url, init, ms, ctrl.signal).finally(() => {
@@ -132,7 +132,7 @@ export async function livingAnswer(text: string): Promise<LaeResult> {
   if (!r.ok) throw new Error('living-answer ' + r.status)
   const j = (await r.json()) as {
     response?: {
-      lae?: { doing?: { type: string; spec?: unknown } | null; text?: string; longExplanation?: unknown }
+      lae?: { doing?: { type?: string; spec?: unknown } | null; text?: string; longExplanation?: unknown }
       text?: string
     }
     execution?: { lane?: string; model?: string }
