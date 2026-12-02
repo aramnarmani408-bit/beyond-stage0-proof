@@ -43,11 +43,47 @@ export interface SlidesSpec {
   videoRequested?: boolean
 }
 export interface Lesson { title: string; text?: string; bullets?: string[] }
+/** Q2 (JD35): a course doing carries one of three states. `created`
+ *  = the course was actually built in this answer; `available_on_request`
+ *  = planned, buildable on request, not built now; `not_created` = no
+ *  course exists yet. The direct line must never claim a course is ready
+ *  unless its state is `created`. Absent (legacy) means `created`. */
+export type CourseState = 'created' | 'not_created' | 'available_on_request'
+/** Channel for the build-on-request button (CourseView → AppViews).
+ *  A window event, not prop threading: threading through MessageBubble
+ *  would push it over the publishsourcefiles envelope limit. */
+export const COURSE_BUILD_EVENT = 'beyondx:build-course'
 export interface CourseSpec {
   title: string
   lessons: Lesson[]
   questions?: QuizQuestion[]
   engineUrl?: string
+  state?: CourseState
+}
+/** Q1 (JD35): the optional structured long explanation. The gateway
+ *  normalizes it (object {content, sections} or a plain string);
+ *  absent means the old style — render nothing extra. */
+export interface LongExplanation {
+  content: string
+  sections?: Array<{ heading?: string; content: string }>
+}
+export function asLongExplanation(x: unknown): LongExplanation | null {
+  if (!x) return null
+  if (typeof x === 'string') {
+    const c = x.trim()
+    return c ? { content: c } : null
+  }
+  if (!isObj(x) || typeof x.content !== 'string' || !x.content.trim()) return null
+  const sections = Array.isArray(x.sections)
+    ? x.sections
+        .filter((s): s is Record<string, unknown> => isObj(s) && typeof s.content === 'string' && !!s.content.trim())
+        .slice(0, 12)
+        .map((s) => ({
+          heading: typeof s.heading === 'string' ? s.heading.slice(0, 200) : '',
+          content: (s.content as string).trim().slice(0, 6000),
+        }))
+    : []
+  return { content: x.content.trim().slice(0, 12000), sections }
 }
 export type LaeSpec =
   | CalculatorSpec
