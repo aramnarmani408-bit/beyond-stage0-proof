@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { speakText } from './gateway-extra'
+import { speakManaged } from './speak'
 import type { Chat } from './types'
 
 /** Copy / listen / share helpers, shared by App and the views. */
@@ -16,14 +16,11 @@ export function useShare(toast: (msg: string) => void) {
     [toast],
   )
 
+  /** R10: one voice at a time — the manager debounces, cancels the
+   *  previous voice and shows the loading state. */
   const speak = useCallback(
     async (t: string) => {
-      try {
-        const url = await speakText(t.slice(0, 500))
-        await new Audio(url).play()
-      } catch {
-        toast('غږ نه شو غږېدلای')
-      }
+      await speakManaged(t, (msg) => toast(msg))
     },
     [toast],
   )
