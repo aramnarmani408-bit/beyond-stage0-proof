@@ -18,7 +18,23 @@ export interface ChatMessage {
   /** P1 (JD39 R1): 1-tap plan card — a creation request waits for one tap. */
   plan?: Plan | null
   planState?: PlanState
+  /** JD41 Stage 1: true streaming. `streamed` = the text is the one
+   *  continuous answer (direct + long inline) - never render the
+   *  longExplanation card separately, and the voice reads text only.
+   *  `streamState` tracks the live stream; 'interrupted' keeps the
+   *  partial (never complete) for a fresh retry. */
+  streamed?: boolean
+  streamState?: 'streaming' | 'complete' | 'interrupted'
+  streamError?: string
 }
+
+/** JD41 Stage 1: patch one message in place (the stream updates
+ *  the growing answer without rebuilding the message list). */
+export type UpdateMessage = (id: string, msgId: string, p: Partial<ChatMessage>) => void
+
+/** A send that failed (or was interrupted mid-stream) - retry
+ *  re-sends the same question, never a duplicate. */
+export type FailedSend = { text: string; file: File | null } | null
 
 /** P1 (JD39 R1): the plan for a creation request. */
 export interface Plan {
