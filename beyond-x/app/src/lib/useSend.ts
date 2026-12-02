@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
-import type { Chat, ChatMessage, Mode } from './types'
+import type { Chat, ChatMessage, FailedSend, Mode, UpdateMessage } from './types'
 import { makePlanMessage } from './types'
 import { cancelInFlight, clearSession } from './gateway'
 import { enqueueOffline, useOfflineFlush } from './offline-queue'
 import { routeSend, toAssistantMessage } from './send'
+import { streamSend } from './stream-send'
 import { needsPlanCard } from './plan-card'
 import { usePlanListener } from './usePlanListener'
 import { uid } from './store'
@@ -13,6 +14,7 @@ export interface UseSendOpts {
   create: (t?: string) => Chat
   addMessage: (id: string, m: ChatMessage) => void
   setMessages: (id: string, m: ChatMessage[]) => void
+  updateMessage: UpdateMessage
   mode: Mode
   memory?: boolean
   getFile?: () => File | null
@@ -28,17 +30,14 @@ function offlineMsg(): ChatMessage {
   }
 }
 
-/** Send pipeline: user message → routeSend → assistant message.
- *  Stop aborts; session expiry clears the token and retries once. */
+/** Send pipeline. Stop aborts; session expiry retries once. */
 export function useSend(opts: UseSendOpts) {
   const optsRef = useRef(opts)
   optsRef.current = opts
   const [sending, setSending] = useState(false)
   const [sendingText, setSendingText] = useState<string | null>(null)
   const [streamId, setStreamId] = useState<string | null>(null)
-  const [lastFailed, setLastFailed] = useState<{ text: string; file: File | null } | null>(
-    null,
-  )
+  const [lastFailed, setLastFailed] = useState<FailedSend>(null)
   const genRef = useRef(0)
 
   const send = useCallback(async (text: string, fileOverride?: File | null) => {
@@ -60,7 +59,6 @@ export function useSend(opts: UseSendOpts) {
       o.addMessage(chat.id, offlineMsg())
       return
     }
-    // P1: a creation request waits for one tap on its plan card.
     const plan = !file ? needsPlanCard(t) : null
     if (plan) {
       o.addMessage(chat.id, makePlanMessage(plan))
@@ -69,6 +67,8 @@ export function useSend(opts: UseSendOpts) {
     setSending(true)
     setSendingText('ځواب لیکل کېږي…')
     const runOnce = async () => {
+      // JD41: a plain question streams; no text yet = fall back below.
+      if (!file && !plan && (await streamSend(t, o, chat, gen, genRef, setLastFailed)) !== 'fallback') return
       const r = await routeSend(t, o.mode, file, o.memory === false ? null : chat.messages)
       if (gen !== genRef.current) return
       const asst = toAssistantMessage(r)
@@ -116,7 +116,6 @@ export function useSend(opts: UseSendOpts) {
 
   useOfflineFlush(send)
 
-  // P1: the plan card's taps reach the pipeline.
   usePlanListener(optsRef, setSending, setSendingText, setStreamId)
 
   const stop = useCallback(() => {
@@ -142,9 +141,8 @@ export function useSend(opts: UseSendOpts) {
 
   const retry = useCallback(() => {
     if (!lastFailed || sending) return
-    const f = lastFailed
     setLastFailed(null)
-    void send(f.text, f.file)
+    void send(lastFailed.text, lastFailed.file)
   }, [lastFailed, sending, send])
 
   return { sending, sendingText, streamId, setStreamId, send, stop, regenerate, retry }
