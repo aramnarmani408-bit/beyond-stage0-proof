@@ -28,6 +28,25 @@ export function toAssistantMessage(r: SendResult): ChatMessage {
   }
 }
 
+/** JD41 Stage 1: the living-answer question text — the mode prefix
+ *  + the chat history (JD39 P0), exactly as routeSend builds it.
+ *  Shared by routeSend (non-streaming) and the stream path, so a
+ *  streamed answer sees the same context as a normal one. */
+export function buildLivingQuestion(
+  text: string,
+  mode: Mode,
+  history?: ChatMessage[] | null,
+): string {
+  const prefix =
+    mode === 'deep'
+      ? 'ژور فکر وکړه او په تفصیل سره ځواب راکړه: '
+      : mode === 'research'
+        ? 'څېړنه وکړه او له سرچینو سره ځواب راکړه: '
+        : ''
+  const q = prefix + text
+  return history?.length ? buildHistoryText(history, q) : q
+}
+
 /** Send router (old router.js sendQuestion → handleRequest, rebuilt).
  *  Mode is a prompt prefix only — no separate backend route (Phase 0 finding).
  *  Image mode and attached images use the real /images/* routes. */
@@ -63,17 +82,6 @@ export async function routeSend(
     const url = await generateImage(text)
     return { text: 'انځور جوړ شو.', doing: { type: 'image' }, imageUrl: url }
   }
-  const prefix =
-    mode === 'deep'
-      ? 'ژور فکر وکړه او په تفصیل سره ځواب راکړه: '
-      : mode === 'research'
-        ? 'څېړنه وکړه او له سرچینو سره ځواب راکړه: '
-        : ''
-  const q = prefix + text
-  // (c) JD39 P0: the living answer carries the chat history (when the
-  // memory toggle is on) — prefixed in the vanilla app's format
-  // (memhist.js), so the model sees the earlier messages. No history =
-  // the plain question, exactly as before.
-  const r = await livingAnswer(history?.length ? buildHistoryText(history, q) : q)
+  const r = await livingAnswer(buildLivingQuestion(text, mode, history))
   return { text: r.text, doing: r.doing ?? null, longExplanation: r.longExplanation ?? null }
 }
