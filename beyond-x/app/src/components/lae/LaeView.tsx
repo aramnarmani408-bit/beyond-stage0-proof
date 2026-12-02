@@ -4,6 +4,7 @@ import type {
   DiagramSpec,
   DocumentSpec,
   LaeDoing,
+  LongExplanation as LongExplanationValue,
   QuizSpec,
   SlidesSpec,
   TableSpec,
@@ -15,29 +16,35 @@ import DocumentView from './DocumentView'
 import TableView from './TableView'
 import SlidesView from './SlidesView'
 import CourseView from './CourseView'
+import LongExplanation from './LongExplanation'
 
-/** Living-answer renderer: picks the component for the doing type.
- *  Unknown types and malformed specs render nothing — the text answer
- *  above still shows, so the chat never breaks on a bad spec. */
-export default function LaeView({ doing }: { doing: LaeDoing }) {
-  const s = doing.spec
-  if (!s) return null
-  switch (doing.type) {
-    case 'calculator':
-      return <CalculatorView spec={s as CalculatorSpec} />
-    case 'diagram':
-      return <DiagramView spec={s as DiagramSpec} />
-    case 'quiz':
-      return <QuizView spec={s as QuizSpec} />
-    case 'document':
-      return <DocumentView spec={s as DocumentSpec} />
-    case 'table':
-      return <TableView spec={s as TableSpec} />
-    case 'slides':
-      return <SlidesView spec={s as SlidesSpec} />
-    case 'course':
-      return <CourseView spec={s as CourseSpec} />
-    default:
-      return null
-  }
+/** Living-answer renderer: the Q1 long explanation first (direct answer
+ *  text sits above, in the bubble), then the doing visual. Unknown types
+ *  and malformed specs render nothing — the text answer above still shows,
+ *  so the chat never breaks on a bad spec. `doing` may be null (a long
+ *  answer with no living artifact is the common Q1 case). */
+export default function LaeView({
+  doing,
+  longExplanation,
+}: {
+  doing: LaeDoing | null
+  longExplanation?: LongExplanationValue | null
+}) {
+  const s = doing?.spec ?? null
+  return (
+    <>
+      {longExplanation ? <LongExplanation value={longExplanation} /> : null}
+      {!doing || !s ? null : (
+        <>
+          {doing.type === 'calculator' ? <CalculatorView spec={s as CalculatorSpec} /> : null}
+          {doing.type === 'diagram' ? <DiagramView spec={s as DiagramSpec} /> : null}
+          {doing.type === 'quiz' ? <QuizView spec={s as QuizSpec} /> : null}
+          {doing.type === 'document' ? <DocumentView spec={s as DocumentSpec} /> : null}
+          {doing.type === 'table' ? <TableView spec={s as TableSpec} /> : null}
+          {doing.type === 'slides' ? <SlidesView spec={s as SlidesSpec} /> : null}
+          {doing.type === 'course' ? <CourseView spec={s as CourseSpec} /> : null}
+        </>
+      )}
+    </>
+  )
 }
