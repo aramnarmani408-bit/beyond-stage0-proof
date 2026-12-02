@@ -5,6 +5,7 @@ import { renderMarkdown } from '../lib/markdown'
 import { asDoing } from '../lib/lae-types'
 import LaeView from './lae/LaeView'
 import BuilderView, { isBuilderDoing } from './builder/BuilderView'
+import PlanCard from './PlanCard'
 import { ActionBtn } from './ui/icon-btn'
 import MessageActions from './MessageActions'
 
@@ -42,10 +43,7 @@ export default function MessageBubble({
 
   useEffect(() => {
     if (!stream || shown >= message.text.length) return
-    const t = setTimeout(
-      () => setShown((s) => Math.min(message.text.length, s + 12)),
-      16,
-    )
+    const t = setTimeout(() => setShown((s) => Math.min(message.text.length, s + 12)), 16)
     return () => clearTimeout(t)
   }, [stream, shown, message.text])
 
@@ -115,25 +113,16 @@ export default function MessageBubble({
             <span className="ml-0.5 inline-block h-4 w-2 animate-pulse bg-accent align-middle" />
           ) : null}
         </div>
+        {message.plan ? <PlanCard plan={message.plan} /> : null}
         {(() => {
           if (isBuilderDoing(message.doing))
             return <BuilderView doing={message.doing} spec={message.doingSpec} />
           return <LaeView doing={asDoing(message.doing, message.doingSpec)} longExplanation={message.longExplanation} />
         })()}
         {message.imageUrl ? (
-          <img
-            src={message.imageUrl}
-            alt="جوړ شوی انځور"
-            className="mt-2 max-h-80 w-full rounded-xl object-cover"
-          />
+          <img src={message.imageUrl} alt="جوړ شوی انځور" className="mt-2 max-h-80 w-full rounded-xl object-cover" />
         ) : null}
-        <MessageActions
-          text={message.text}
-          isLastAssistant={isLastAssistant}
-          onCopy={onCopy}
-          onRegenerate={onRegenerate}
-          onSpeak={onSpeak}
-        />
+        <MessageActions text={message.text} longExplanation={message.longExplanation} isLastAssistant={isLastAssistant} onCopy={onCopy} onRegenerate={onRegenerate} onSpeak={onSpeak} />
       </div>
     </div>
   )
