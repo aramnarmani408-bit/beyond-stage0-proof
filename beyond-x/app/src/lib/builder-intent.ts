@@ -21,35 +21,50 @@ function req(t: string): boolean {
   return BUILD_VERB.test(t) || REQUEST.test(t)
 }
 
+/** Arman's spelling «پروږرام» uses ږ (U+0696) where the standard
+ *  «پروګرام» uses ګ (U+06AB). Normalise ږ→ګ once so every regex below
+ *  matches BOTH spellings. Only the MATCHING is normalised — the
+ *  original text is kept for spec.prompt and the URL. */
+const norm = (s: string) => s.replace(/ږ/g, 'ګ')
+
 /** «اپ» as a standalone word only: the substring form (اپ\s) also matched
  *  «چاپ» (print) — which is exactly the word a code request uses
  *  («چاپ کړي»), mis-routing code asks to the app builder. */
 const APP_WORD = /اپلیکیشن|اپلکیشن|apk|\bapp\b/i
 const APP_TOKEN = /(^|[\s،؛:.!?])اپ([\s،؛:.!?]|$)/
 
+const WEBSITE_WORD = /ویب\s*پاڼه|ویبسایټ|سایټ|website|web\s?page|web\s?site/i
+/** «آنلاین … پروګرام» is an online program = a website/web app. It
+ *  routes to `website` (a working site live in-chat) when «آنلاین» is
+ *  present with a program word; a program without «آنلاین» stays `code`. */
+function isOnlineProgram(n: string): boolean {
+  return /آنلاین|online/i.test(n) && /پروګرام|\bprogram\b/i.test(n)
+}
+
 export function detectBuilderIntent(text: string): BuilderIntent | null {
   const t = text.trim()
   if (!t) return null
+  const n = norm(t)
   // (d) JD39 P0: icon/logo intent — checked FIRST. An icon ask must NOT
   // fall through to the diagram doing (empty rect) or to the app builder
   // (an icon request mentioning «اپ» is still an icon, not an app; app
   // requests contain no icon words, so icon-first is safe). Gated by
   // req() so a plain question («لوګو څه دی؟») falls through.
-  if (req(t) && /(لوګو|ایکون|آیکون|نښان)/.test(t))
+  if (req(n) && /(لوګو|ایکون|آیکون|نښان)/.test(n))
     return { doing: 'image', spec: { prompt: t, logo: true }, reply: 'انځور جوړ شو.' }
-  if ((APP_WORD.test(t) || APP_TOKEN.test(t)) && BUILD_VERB.test(t))
+  if ((APP_WORD.test(n) || APP_TOKEN.test(n)) && BUILD_VERB.test(n))
     return {
       doing: 'appbuilder',
       spec: { prompt: t },
       reply: 'اپ جوړېږي — لومړی یې ژوندی ښیم، بیا یې APK درکوم.',
     }
-  if ((/ویب\s*پاڼه|ویبسایټ|سایټ|website|web\s?page|web\s?site/i.test(t)) && req(t))
+  if ((WEBSITE_WORD.test(n) || isOnlineProgram(n)) && req(n))
     return {
       doing: 'website',
       spec: { prompt: t },
       reply: 'ویب پاڼه جوړېږي — لاندې یې ژوندی وګوره.',
     }
-  if ((/کوډ|پروګرام|پایتون|\bcode\b|\bprogram\b|python|javascript/i.test(t)) && req(t))
+  if ((/کوډ|پروګرام|پایتون|\bcode\b|\bprogram\b|python|javascript/i.test(n)) && req(n))
     return {
       doing: 'code',
       spec: { prompt: t },
@@ -58,11 +73,11 @@ export function detectBuilderIntent(text: string): BuilderIntent | null {
   const url = t.match(URL_RE)
   if (url)
     return { doing: 'browser', spec: { url: url[0] }, reply: 'پاڼه لوستل کېږي…' }
-  if (/انټرنېټ|انټرنت|ګوګل|search the web/i.test(t) && req(t))
+  if (/انټرنېټ|انټرنت|ګوګل|search the web/i.test(n) && req(n))
     return { doing: 'browser', spec: { query: t }, reply: 'په انټرنېټ کې لټول کېږي…' }
-  if (/لټون|پلټنه|search/i.test(t) && /انټرنېټ|ګوګل|web/i.test(t))
+  if (/لټون|پلټنه|search/i.test(n) && /انټرنېټ|ګوګل|web/i.test(n))
     return { doing: 'browser', spec: { query: t }, reply: 'په انټرنېټ کې لټول کېږي…' }
-  const panel = detectPanel(t)
+  const panel = detectPanel(n)
   if (panel)
     return { doing: 'panel', spec: { panel, prompt: t }, reply: panelReply(panel) }
   return null
