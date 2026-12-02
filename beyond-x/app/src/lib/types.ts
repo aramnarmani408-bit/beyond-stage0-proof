@@ -1,6 +1,7 @@
 export type Role = 'user' | 'assistant'
 export type Mode = 'deep' | 'research' | 'image' | null
 export type View = 'home' | 'conversation' | 'history' | 'profile'
+import type { LongExplanation } from './lae-types'
 
 export interface ChatMessage {
   id: string
@@ -10,6 +11,8 @@ export interface ChatMessage {
   doing?: string | null
   /** Full living-answer spec ({type, spec}) when doing is a doing type. */
   doingSpec?: unknown
+  /** Q1 (JD35): structured long explanation, null/absent = old style. */
+  longExplanation?: LongExplanation | null
   imageUrl?: string
 }
 
