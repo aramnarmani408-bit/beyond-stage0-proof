@@ -1,110 +1,51 @@
-# BEYOND X app build (APK) — JD38 backend. Dispatch-only: the gateway
-# pushes the app under beyond-x/appbuilds/<build_id>/, then dispatches
-# with inputs.build_id. Same signing as beyond-x-test.yml v11 (fixed
-# cert 4D:A1:9E:3D:…:A8:4A); delivery is the pre-release
-# appbuild-<build_id> with the signed APK.
-
 name: BEYOND X app build (APK)
-
-on:
-  workflow_dispatch:
-    inputs:
-      build_id:
-        description: "App build id (ab...)"
-        required: true
-        type: string
-
+on: {workflow_dispatch: {inputs: {build_id: {required: true, type: string}}}}
 run-name: appbuild-${{ inputs.build_id }}
-
-permissions:
-  contents: write
-
+permissions: {}
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      # Place the generated app as the Capacitor webDir (www/).
-      - name: Place generated app
-        working-directory: beyond-x
-        run: |
-          test -f "appbuilds/${{ inputs.build_id }}/index.html"
-          rm -rf www/*
-          cp -r "appbuilds/${{ inputs.build_id }}/." www/
-
-      # Icon (arman's design, 2026-11-30): base64 chunks render the
-      # launcher + splash PNGs and www/icon-192.png.
-      - name: Install BEYOND X icon
-        working-directory: beyond-x
-        run: |
-          cat icon-source/chunk-*.txt | tr -d '[:space:]' | base64 -d > /tmp/beyondx-icon.webp
-          python3 -m pip install -q --break-system-packages pillow
-          python3 icon-source/gen_icons.py /tmp/beyondx-icon.webp android/app/src/main/res www
-          test $(find android/app/src/main/res -name '*.png' | wc -l) -eq 26
-          test -f www/icon-192.png
-
-      - name: Set up Node 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
-      - name: Install dependencies
-        working-directory: beyond-x
-        run: npm install
-
-      - name: Sync web assets
-        working-directory: beyond-x
-        run: npx cap sync android
-
-      - name: Set up JDK 21 (Capacitor 8 requires Java 21)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: "platform-tools build-tools;34.0.0"
-
-      - name: Generate Gradle wrapper
-        working-directory: beyond-x/android
-        run: |
-          curl -fsSL -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradlew
-          curl -fsSL -o gradlew.bat https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradlew.bat
-          curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradle/wrapper/gradle-wrapper.jar
-          ls -la gradlew gradle/wrapper/gradle-wrapper.jar
-
-      - name: Restore debug keystore
-        working-directory: beyond-x
-        run: |
-          mkdir -p ~/.android "${ANDROID_USER_HOME:-$HOME/.android}"
-          base64 -d android/debug.keystore.b64 > ~/.android/debug.keystore
-          base64 -d android/debug.keystore.b64 > "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
-          base64 -d android/debug.keystore.b64 > "$GITHUB_WORKSPACE/beyond-x/android/debug.keystore"
-          keytool -list -v -keystore "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" -storepass android -alias androiddebugkey
-
-      - name: Build debug APK
-        working-directory: beyond-x/android
-        run: |
-          chmod +x gradlew && ./gradlew assembleDebug --stacktrace \
-            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/beyond-x/android/debug.keystore" \
-            -Pandroid.injected.signing.store.password=android \
-            -Pandroid.injected.signing.key.alias=androiddebugkey \
-            -Pandroid.injected.signing.key.password=android
-
-      - name: Verify APK signature (fixed keystore)
-        working-directory: beyond-x/android
-        run: |
-          "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee /tmp/apksigner-certs.txt
-          tr -d ':' < /tmp/apksigner-certs.txt | grep -qi "4da19e3dc27c306f08b37bd7f792f74cbb0c9919618c81ee64e67c338ea3a84a"
-
-      - name: Publish APK release
-        run: |
-          APK=beyond-x/android/app/build/outputs/apk/debug/app-debug.apk
-          test -f "$APK"
-          gh release create "appbuild-${{ inputs.build_id }}" --prerelease --title "App build ${{ inputs.build_id }}" "$APK#${{ inputs.build_id }}.apk"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+ build:
+  runs-on: ubuntu-latest
+  permissions: {}
+  env: {BUILD_ID: "${{ inputs.build_id }}"}
+  steps:
+   - name: Validate inputs
+     run: '[[ $BUILD_ID =~ ^ab[0-9a-z]+$ ]] || { echo "bad build_id"; exit 2; }'
+   - {uses: actions/checkout@v4, with: {persist-credentials: false}}
+   - working-directory: beyond-x
+     run: |
+      test -f "appbuilds/${BUILD_ID}/index.html"; rm -rf www/*; cp -r "appbuilds/${BUILD_ID}/." www/
+      cat icon-source/chunk-*.txt | tr -d '[:space:]' | base64 -d > /tmp/beyondx-icon.webp
+      python3 -m pip install -q --break-system-packages pillow
+      python3 icon-source/gen_icons.py /tmp/beyondx-icon.webp android/app/src/main/res www
+      test $(find android/app/src/main/res -name '*.png' | wc -l) -eq 26; test -f www/icon-192.png
+   - {uses: actions/setup-node@v4, with: {node-version: "24"}}
+   - working-directory: beyond-x
+     run: npm install && npx cap sync android
+   - {uses: actions/setup-java@v4, with: {distribution: temurin, java-version: "21"}}
+   - {uses: android-actions/setup-android@v3, with: {packages: "platform-tools build-tools;34.0.0"}}
+   - run: |
+      cd beyond-x/android
+      for f in gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/gradle/gradle/v8.14.3/$f"; done
+      ls -la gradlew gradle/wrapper/gradle-wrapper.jar; cd ..
+      mkdir -p ~/.android "${ANDROID_USER_HOME:-$HOME/.android}"; base64 -d android/debug.keystore.b64 > ~/.android/debug.keystore
+      cp ~/.android/debug.keystore "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"; cp ~/.android/debug.keystore "$GITHUB_WORKSPACE/beyond-x/android/debug.keystore"
+      keytool -list -v -keystore "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" -storepass android -alias androiddebugkey
+      cd android; chmod +x gradlew && ./gradlew assembleDebug --stacktrace -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/beyond-x/android/debug.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android
+      "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee /tmp/apksigner-certs.txt
+      tr -d ':' < /tmp/apksigner-certs.txt | grep -qi "4da19e3dc27c306f08b37bd7f792f74cbb0c9919618c81ee64e67c338ea3a84a"
+   - {uses: actions/upload-artifact@v4, with: {name: appbuild-apk, path: beyond-x/android/app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error, retention-days: 1}}
+ publish:
+  needs: build
+  runs-on: ubuntu-latest
+  permissions: {contents: write}
+  env: {BUILD_ID: "${{ inputs.build_id }}", GH_REPO: "${{ github.repository }}"}
+  steps:
+   - name: Validate inputs
+     run: '[[ $BUILD_ID =~ ^ab[0-9a-z]+$ ]] || { echo "bad build_id"; exit 2; }'
+   - {uses: actions/download-artifact@v4, with: {name: appbuild-apk, path: artifact}}
+   - run: |
+      test -s artifact/app-debug.apk
+      python3 -c "import sys,zipfile; sys.exit(0 if zipfile.is_zipfile('artifact/app-debug.apk') else 2)"
+      cp artifact/app-debug.apk "artifact/${BUILD_ID}.apk"
+   - env: {GH_TOKEN: "${{ github.token }}"}
+     run: gh release create "appbuild-${BUILD_ID}" --prerelease --title "App build ${BUILD_ID}" "artifact/${BUILD_ID}.apk"
