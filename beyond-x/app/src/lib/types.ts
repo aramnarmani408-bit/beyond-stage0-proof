@@ -55,6 +55,10 @@ export interface Plan {
   steps: string[]
   /** Workspace Prototype v1: the suggested stack (part of the Plan). */
   stack?: StackSuggestion
+  /** W-4: set only for an edit of an EXISTING project — confirm
+   *  generates against this record in the Workspace and must never
+   *  create a duplicate record or fall back to plain chat. */
+  projectId?: string
 }
 export type PlanState = 'pending' | 'confirmed' | 'declined'
 

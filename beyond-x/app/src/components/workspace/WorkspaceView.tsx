@@ -90,7 +90,7 @@ export default function WorkspaceView({
   onNewProject,
 }: {
   projectId: string | null
-  initialPrompt: { text: string; n: number } | null
+  initialPrompt: { text: string; n: number; projectId?: string } | null
   onBack: () => void
   onNewProject: () => void
 }) {
@@ -340,11 +340,22 @@ export default function WorkspaceView({
   handlePromptRef.current = handlePrompt
 
   // Dashboard central input / suggestion → open the Workspace with a prompt.
+  // W-4: a prompt carrying projectId is an already-confirmed chat
+  // edit of that existing project — generate against it directly
+  // (no second plan card, no new record, no plain chat).
   const initialRef = useRef(0)
   useEffect(() => {
     if (initialPrompt && initialPrompt.n !== initialRef.current) {
       initialRef.current = initialPrompt.n
-      void handlePromptRef.current(initialPrompt.text)
+      if (initialPrompt.projectId) {
+        const targetId = initialPrompt.projectId
+        const framework =
+          getRecord(targetId)?.manifest.framework === 'react' ? 'react' : 'html'
+        addMsg(userMsg(initialPrompt.text), targetId)
+        void startGeneration(initialPrompt.text, framework, targetId)
+      } else {
+        void handlePromptRef.current(initialPrompt.text)
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPrompt])
@@ -377,6 +388,20 @@ export default function WorkspaceView({
       ),
     )
     void syncProjectToBackend(fresh).then((result) => setSyncStatus(result.message))
+  }
+
+  /** W-4: confirming an edit plan generates against the plan's
+   *  existing projectId (keeping its framework), never a new record
+   *  — even when this Workspace was opened as a new project. */
+  const confirmPendingPlan = () => {
+    if (!pendingPlan) return
+    const targetId = pendingPlan.projectId ?? record?.manifest.projectId ?? null
+    const framework = pendingPlan.projectId
+      ? getRecord(pendingPlan.projectId)?.manifest.framework === 'react'
+        ? 'react'
+        : 'html'
+      : (pendingPlan.stack?.framework ?? 'html')
+    void startGeneration(pendingPlan.prompt, framework, targetId)
   }
 
   const retryGeneration = () => {
@@ -517,10 +542,14 @@ export default function WorkspaceView({
                   ) : (
                     <Btn
                       primary
-                      onClick={() => void startGeneration(pendingPlan.prompt, pendingPlan.stack?.framework ?? 'html')}
+                      onClick={confirmPendingPlan}
                       disabled={generating}
                     >
-                      {wsMode === 'plan' ? 'اوس یې جوړ کړه' : 'هو، جوړ یې کړه'}
+                      {pendingPlan.projectId
+                        ? 'هو، سم یې کړه'
+                        : wsMode === 'plan'
+                          ? 'اوس یې جوړ کړه'
+                          : 'هو، جوړ یې کړه'}
                     </Btn>
                   )}
                   <Btn

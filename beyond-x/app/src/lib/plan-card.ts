@@ -3,16 +3,23 @@
  *  The card reaches the pipeline through window events. The idempotent
  *  retry (JD39 R5b) is NOT changed here. */
 
-import { detectBuilderIntent } from './builder-intent'
+import { detectBuilderIntent, isEditIntent, isExplicitNewProject } from './builder-intent'
 import { routeSend, toAssistantMessage } from './send'
 import { clearSession } from './gateway'
-import { createRecord } from './project-record'
+import { createRecord, getActiveProject, getRecord } from './project-record'
 import { suggestStack } from './stack-select'
 import { uid } from './store'
 import type { Chat, ChatMessage, Mode, Plan } from './types'
 
 export const PLAN_CONFIRM_EVENT = 'beyondx:plan-confirm'
 export const PLAN_DECLINE_EVENT = 'beyondx:plan-decline'
+/** W-4: open the Workspace on an existing project and generate the
+ *  confirmed edit there (App listens; WorkspaceView auto-generates). */
+export const OPEN_WORKSPACE_EVENT = 'beyondx:open-workspace'
+export interface OpenWorkspaceDetail {
+  projectId: string
+  prompt: string
+}
 
 const CREATION: Record<string, { summary: string; steps: string[] }> = {
   appbuilder: {
@@ -33,6 +40,20 @@ const CREATION: Record<string, { summary: string; steps: string[] }> = {
  *  Workspace Prototype v1: the plan carries the suggested stack
  *  (part of the Plan) so both plain chat and the Workspace show it. */
 export function needsPlanCard(text: string): Plan | null {
+  // W-4: an edit ask with an active project edits THAT project.
+  // Checked before creation detection (an edit may contain a build
+  // verb), but an explicit new project stays creation. No active
+  // project = unchanged behaviour below.
+  const active = isExplicitNewProject(text) ? null : getActiveProject()
+  if (active && isEditIntent(text))
+    return {
+      id: 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      doing: active.manifest.type === 'app' ? 'appbuilder' : active.manifest.type,
+      projectId: active.manifest.projectId,
+      prompt: text.trim().slice(0, 2000),
+      summary: 'پروژه سمول: ' + active.manifest.name,
+      steps: ['سمول', 'مخکتنه', 'خوندي کول'],
+    }
   const b = detectBuilderIntent(text)
   if (!b || !CREATION[b.doing]) return null
   const c = CREATION[b.doing]
@@ -75,6 +96,31 @@ export async function confirmPlan(opts: PlanSendOpts, planId: string): Promise<b
     m.plan?.id === planId ? { ...m, planState: 'confirmed' as const } : m,
   )
   opts.setMessages(chat.id, msgs)
+  // W-4: an existing-project edit NEVER creates a record and NEVER
+  // goes through plain chat (routeSend) — it opens the Workspace on
+  // that record, which generates against its explicit projectId.
+  if (plan.projectId) {
+    const rec = getRecord(plan.projectId)
+    if (!rec || typeof window === 'undefined') {
+      opts.addMessage(chat.id, {
+        id: uid(), role: 'assistant',
+        text: 'پروژه ونه موندل شوه — سمون ونه شو. پروژه له کور پاڼې پرانیزه او بیا هڅه وکړه.',
+        createdAt: Date.now(), doing: 'error',
+      })
+      return true
+    }
+    opts.addMessage(chat.id, {
+      id: uid(), role: 'assistant',
+      text: `پروژه «${rec.manifest.name}» پرانیستل کېږي — سمون به پر همدې پروژه کېږي.`,
+      createdAt: Date.now(),
+    })
+    window.dispatchEvent(
+      new CustomEvent<OpenWorkspaceDetail>(OPEN_WORKSPACE_EVENT, {
+        detail: { projectId: plan.projectId, prompt: plan.prompt },
+      }),
+    )
+    return true
+  }
   createRecord(plan.summary, plan.doing === 'appbuilder' ? 'app' : plan.doing, plan.prompt)
   // History = the messages before the user message that asked for the
   // plan (the plan card itself must never reach the model).

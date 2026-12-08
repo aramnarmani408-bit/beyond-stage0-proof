@@ -12,6 +12,7 @@ import { useShare } from './lib/useShare'
 import { useToast } from './lib/useToast'
 import { useVoice } from './lib/useVoice'
 import type { Mode, Settings, View } from './lib/types'
+import { OPEN_WORKSPACE_EVENT, type OpenWorkspaceDetail } from './lib/plan-card'
 
 export default function App() {
   const params = new URLSearchParams(window.location.search)
@@ -46,7 +47,7 @@ export default function App() {
   // remounts the Workspace on every New Project / open, so stale
   // workspace state can never leak into the next project.
   const [wsProjectId, setWsProjectId] = useState<string | null>(null)
-  const [wsPrompt, setWsPrompt] = useState<{ text: string; n: number } | null>(null)
+  const [wsPrompt, setWsPrompt] = useState<{ text: string; n: number; projectId?: string } | null>(null)
   const [wsKey, setWsKey] = useState(0)
   const { toastMsg, toast } = useToast()
 
@@ -61,6 +62,22 @@ export default function App() {
   )
 
   useEffect(() => saveSettings(settings), [settings])
+
+  // W-4: a confirmed chat edit opens the Workspace on the SAME
+  // project; the prompt carries its projectId so WorkspaceView
+  // generates against that record (never a new one, never chat).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const d = (e as CustomEvent<OpenWorkspaceDetail>).detail
+      if (!d?.projectId) return
+      setWsProjectId(d.projectId)
+      setWsPrompt({ text: d.prompt, n: Date.now(), projectId: d.projectId })
+      setWsKey((k) => k + 1)
+      setView('workspace')
+    }
+    window.addEventListener(OPEN_WORKSPACE_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_WORKSPACE_EVENT, onOpen)
+  }, [])
 
   useEffect(() => {
     const dark =

@@ -38,7 +38,7 @@ export interface AppViewsProps {
   /** Workspace Prototype v1: dashboard + workspace wiring. */
   wsKey: number
   wsProjectId: string | null
-  wsPrompt: { text: string; n: number } | null
+  wsPrompt: { text: string; n: number; projectId?: string } | null
   onNewProject: () => void
   onOpenProject: (id: string) => void
   onDashboardSubmit: (t: string) => void

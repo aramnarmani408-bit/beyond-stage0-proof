@@ -13,12 +13,39 @@ export interface BuilderIntent {
   reply: string
 }
 
-const BUILD_VERB = /جوړ|build|make|create|ولیکه|چلوه|run|جوړه کړه|راجوړ|لیکل/
+const BUILD_VERB = /جوړ|build|make|create|ولیکه|چلوه|run|جوړه کړه|راجوړ|لیکل/i
 const REQUEST = /زما لپاره|ما ته|راته|وګوره|ولټوه|راځه|یوه |یو /
 const URL_RE = /https?:\/\/\S+/
 
 function req(t: string): boolean {
   return BUILD_VERB.test(t) || REQUEST.test(t)
+}
+
+/** W-4: edit verbs for an EXISTING project. Pashto forms require the
+ *  imperative کړه/کړئ/کړ so nouns («بدلون څه دی؟») never match. */
+const EDIT_VERB =
+  /(بدل|سم|زیات|ورزیات|اضافه|لرې|ړنګ|کم|تازه)\s*(کړه|کړئ|کړ|کړي)|بدلوه|سموه|\b(edit|change|fix|update|add|remove|delete|rename|replace|improve|modify)\b|\bmake\s+(it|this)\b/i
+
+/** A text-edit ask («دا جمله سم کړه», "fix this sentence") is not a
+ *  project edit — unless it names the project/app itself. */
+const NON_PROJECT_OBJECT =
+  /جمله|متن|شعر|غزل|ژباړه|\b(sentence|grammar|spelling|translation|essay|poem)\b/i
+const PROJECT_OBJECT = /اپ|پروژه|ویب|سایټ|\b(app|project|website|site|page)\b/i
+
+export function isEditIntent(text: string): boolean {
+  const n = norm(text.trim())
+  if (!EDIT_VERB.test(n)) return false
+  return !(NON_PROJECT_OBJECT.test(n) && !PROJECT_OBJECT.test(n))
+}
+
+/** W-4: an explicit NEW project («نوی اپ جوړ کړه», "create a new
+ *  app") is creation even when it also mentions an edit verb —
+ *  it must never be routed onto the active project. */
+const EXPLICIT_NEW =
+  /(نوی|نوې|بل)\s+(اپ|پروژه|پروګرام|ویبسایټ|سایټ)|\b(new|another)\s+(app|website|web\s?site|project|program)\b/i
+
+export function isExplicitNewProject(text: string): boolean {
+  return EXPLICIT_NEW.test(norm(text.trim()))
 }
 
 /** Arman's spelling «پروږرام» uses ږ (U+0696) where the standard

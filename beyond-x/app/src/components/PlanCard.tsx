@@ -36,7 +36,7 @@ export default function PlanCard({ plan }: { plan: Plan }) {
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
         <Btn primary onClick={() => fire(PLAN_CONFIRM_EVENT)} disabled={done}>
-          {done ? 'تایید شو ✓' : 'هو، جوړ یې کړه'}
+          {done ? 'تایید شو ✓' : plan.projectId ? 'هو، سم یې کړه' : 'هو، جوړ یې کړه'}
         </Btn>
         <Btn onClick={() => fire(PLAN_DECLINE_EVENT)} disabled={done}>
           نه
