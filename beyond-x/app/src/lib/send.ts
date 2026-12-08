@@ -1,8 +1,9 @@
 import type { ChatMessage, Mode } from './types'
 import type { LongExplanation } from './lae-types'
-import { livingAnswer } from './gateway'
 import { analyzeImage, fileToB64, generateImage } from './gateway-extra'
 import { detectBuilderIntent } from './builder-intent'
+import { getIntentRoute } from './intent'
+import { understandRequest } from './semantic-intent'
 import { buildHistoryText } from './history'
 import { uid } from './store'
 
@@ -63,6 +64,22 @@ export async function routeSend(
     const answer = await analyzeImage(b64, mimeType, text || 'دا انځور تشریح کړه')
     return { text: answer || 'انځور وڅېړل شو.', doing: { type: 'image-analyze' } }
   }
+  // JD40 robust intent (§0, overrides the old "maybe" gate): the
+  // gateway is the AUTHORITY — ALWAYS ask it first, for EVERY text
+  // message. A returned route is USED as-is (same SendResult shape
+  // as the local branch; 'image' generates an image). Null (gateway
+  // unreachable / timeout / error) falls back to the local regex —
+  // a suggestion only; the plan card (useSend, before routeSend)
+  // still gates every build.
+  const g = await getIntentRoute(text)
+  if (g) {
+    if (g.doing === 'image') {
+      const spec = g.spec as { prompt?: unknown } | undefined
+      const url = await generateImage(String(spec?.prompt ?? text))
+      return { text: 'انځور جوړ شو.', doing: { type: 'image' }, imageUrl: url }
+    }
+    return { text: g.reply ?? '', doing: { type: g.doing, spec: g.spec } }
+  }
   // (b) JD39 P0: builder intents are checked BEFORE image mode — with
   // image mode left on, a program/website/app request must still reach
   // the builder; only a non-builder request falls through to image mode.
@@ -82,6 +99,11 @@ export async function routeSend(
     const url = await generateImage(text)
     return { text: 'انځور جوړ شو.', doing: { type: 'image' }, imageUrl: url }
   }
-  const r = await livingAnswer(buildLivingQuestion(text, mode, history))
-  return { text: r.text, doing: r.doing ?? null, longExplanation: r.longExplanation ?? null }
+  // Batch 1 (JD40): the final fallback is the Semantic Engine, not a
+  // raw livingAnswer call — understandRequest asks the same Living
+  // Answer gateway what the request means and validates the doing
+  // against the allowed actions. The raw doing + longExplanation are
+  // preserved (see semantic-intent.ts), so nothing is lost here.
+  const s = await understandRequest(buildLivingQuestion(text, mode, history))
+  return { text: s.text, doing: s.doing ?? null, longExplanation: s.longExplanation ?? null }
 }

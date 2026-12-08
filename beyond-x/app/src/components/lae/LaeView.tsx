@@ -1,50 +1,61 @@
-import type {
-  CalculatorSpec,
-  CourseSpec,
-  DiagramSpec,
-  DocumentSpec,
-  LaeDoing,
-  LongExplanation as LongExplanationValue,
-  QuizSpec,
-  SlidesSpec,
-  TableSpec,
-} from '../../lib/lae-types'
+import type { LaeDoing, LongExplanation } from '../../lib/lae-types'
+import { asLongExplanation } from '../../lib/lae-types'
 import CalculatorView from './CalculatorView'
-import DiagramView from './DiagramView'
-import QuizView from './QuizView'
-import DocumentView from './DocumentView'
-import TableView from './TableView'
-import SlidesView from './SlidesView'
 import CourseView from './CourseView'
-import LongExplanation from './LongExplanation'
+import DiagramView from './DiagramView'
+import DocumentView from './DocumentView'
+import LongExplanationView from './LongExplanation'
+import QuizView from './QuizView'
+import SlidesView from './SlidesView'
+import TableView from './TableView'
 
-/** Living-answer renderer: the Q1 long explanation first (direct answer
- *  text sits above, in the bubble), then the doing visual. Unknown types
- *  and malformed specs render nothing — the text answer above still shows,
- *  so the chat never breaks on a bad spec. `doing` may be null (a long
- *  answer with no living artifact is the common Q1 case). */
-export default function LaeView({
-  doing,
-  longExplanation,
-}: {
+interface LaeViewProps {
   doing: LaeDoing | null
-  longExplanation?: LongExplanationValue | null
-}) {
-  const s = doing?.spec ?? null
+  longExplanation?: LongExplanation | string | null
+}
+
+export default function LaeView({ doing, longExplanation }: LaeViewProps) {
+  let view = null
+
+  if (doing?.spec) {
+    switch (doing.type) {
+      case 'calculator':
+        view = <CalculatorView spec={doing.spec as import('../../lib/lae-types').CalculatorSpec} />
+        break
+      case 'course':
+        view = <CourseView spec={doing.spec as import('../../lib/lae-types').CourseSpec} />
+        break
+      case 'diagram':
+        view = <DiagramView spec={doing.spec as import('../../lib/lae-types').DiagramSpec} />
+        break
+      case 'document':
+        view = <DocumentView spec={doing.spec as import('../../lib/lae-types').DocumentSpec} />
+        break
+      case 'quiz':
+        view = <QuizView spec={doing.spec as import('../../lib/lae-types').QuizSpec} />
+        break
+      case 'slides':
+        view = <SlidesView spec={doing.spec as import('../../lib/lae-types').SlidesSpec} />
+        break
+      case 'table':
+        view = <TableView spec={doing.spec as import('../../lib/lae-types').TableSpec} />
+        break
+      default:
+        view = null
+    }
+  }
+
+  const explanation = asLongExplanation(longExplanation)
+
+  if (!view && !explanation) return null
+
   return (
-    <>
-      {longExplanation ? <LongExplanation value={longExplanation} /> : null}
-      {!doing || !s ? null : (
-        <>
-          {doing.type === 'calculator' ? <CalculatorView spec={s as CalculatorSpec} /> : null}
-          {doing.type === 'diagram' ? <DiagramView spec={s as DiagramSpec} /> : null}
-          {doing.type === 'quiz' ? <QuizView spec={s as QuizSpec} /> : null}
-          {doing.type === 'document' ? <DocumentView spec={s as DocumentSpec} /> : null}
-          {doing.type === 'table' ? <TableView spec={s as TableSpec} /> : null}
-          {doing.type === 'slides' ? <SlidesView spec={s as SlidesSpec} /> : null}
-          {doing.type === 'course' ? <CourseView spec={s as CourseSpec} /> : null}
-        </>
-      )}
-    </>
+    <div className="min-w-0">
+      {/* Live-main Q1 order: the long explanation FIRST (direct answer
+          text sits above, in the bubble), then the doing visual. The
+          delivered file rendered the doing first. */}
+      {explanation && <LongExplanationView data={explanation} />}
+      {view}
+    </div>
   )
 }

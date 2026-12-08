@@ -1,18 +1,43 @@
-/** Living-answer doing specs — shapes taken from the gateway prompt
- *  (worker.js X_LAE_SYSTEM, line ~728) + xLaeValidSpec. The gateway
- *  downgrades an invalid spec to {type:"none"}; renderers here must
- *  still defend against malformed specs (never crash the chat). */
+/**
+ * Living Answer Engine contracts.
+ *
+ * These types describe the existing gateway's structured response.
+ * The UI validates unknown runtime data before rendering it.
+ */
 
-export interface CalcVar { key: string; label: string; value: number }
-export interface CalcOutput { key: string; label: string; expr: string }
-export interface CalculatorSpec { vars: CalcVar[]; outputs: CalcOutput[] }
+export interface CalcVar {
+  key: string
+  label: string
+  value: number
+}
+
+export interface CalcOutput {
+  key: string
+  label: string
+  expr: string
+}
+
+export interface CalculatorSpec {
+  vars: CalcVar[]
+  outputs: CalcOutput[]
+}
+
 export interface DiagramSpec {
   shape: 'rect' | 'square' | 'circle' | 'triangle'
   w: number
   h: number
 }
-export interface QuizQuestion { q: string; options: string[]; answer: number }
-export interface QuizSpec { questions: QuizQuestion[] }
+
+export interface QuizQuestion {
+  q: string
+  options: string[]
+  answer: number
+}
+
+export interface QuizSpec {
+  questions: QuizQuestion[]
+}
+
 export interface DocMark {
   b?: boolean
   i?: boolean
@@ -20,14 +45,28 @@ export interface DocMark {
   c?: string | null
   hl?: boolean
 }
+
 export interface DocBlock {
   k: 'p' | 'h1' | 'h2' | 'h3' | 'ul' | 'ol' | 'quote' | 'code' | 'math'
   text: string
   marks?: DocMark
 }
-export interface DocumentSpec { title: string; blocks: DocBlock[] }
-export interface TableCol { name: string; type: 'text' | 'number' | 'money' | 'date' }
-export interface TableCell { v: string | number; f?: string | null }
+
+export interface DocumentSpec {
+  title: string
+  blocks: DocBlock[]
+}
+
+export interface TableCol {
+  name: string
+  type: 'text' | 'number' | 'money' | 'date'
+}
+
+export interface TableCell {
+  v: string | number
+  f?: string | null
+}
+
 export interface TableSpec {
   title: string
   cols: TableCol[]
@@ -36,23 +75,29 @@ export interface TableSpec {
   sortCol?: number | null
   sortDir?: 1 | -1
 }
-export interface Slide { title: string; bullets: string[]; imagePrompt?: string | null }
+
+export interface Slide {
+  title: string
+  bullets: string[]
+  imagePrompt?: string | null
+}
+
 export interface SlidesSpec {
   title: string
   slides: Slide[]
   videoRequested?: boolean
 }
-export interface Lesson { title: string; text?: string; bullets?: string[] }
-/** Q2 (JD35): a course doing carries one of three states. `created`
- *  = the course was actually built in this answer; `available_on_request`
- *  = planned, buildable on request, not built now; `not_created` = no
- *  course exists yet. The direct line must never claim a course is ready
- *  unless its state is `created`. Absent (legacy) means `created`. */
+
+export interface Lesson {
+  title: string
+  text?: string
+  bullets?: string[]
+}
+
 export type CourseState = 'created' | 'not_created' | 'available_on_request'
-/** Channel for the build-on-request button (CourseView → AppViews).
- *  A window event, not prop threading: threading through MessageBubble
- *  would push it over the publishsourcefiles envelope limit. */
+
 export const COURSE_BUILD_EVENT = 'beyondx:build-course'
+
 export interface CourseSpec {
   title: string
   lessons: Lesson[]
@@ -60,31 +105,15 @@ export interface CourseSpec {
   engineUrl?: string
   state?: CourseState
 }
-/** Q1 (JD35): the optional structured long explanation. The gateway
- *  normalizes it (object {content, sections} or a plain string);
- *  absent means the old style — render nothing extra. */
+
 export interface LongExplanation {
   content: string
-  sections?: Array<{ heading?: string; content: string }>
+  sections?: Array<{
+    heading?: string
+    content: string
+  }>
 }
-export function asLongExplanation(x: unknown): LongExplanation | null {
-  if (!x) return null
-  if (typeof x === 'string') {
-    const c = x.trim()
-    return c ? { content: c } : null
-  }
-  if (!isObj(x) || typeof x.content !== 'string' || !x.content.trim()) return null
-  const sections = Array.isArray(x.sections)
-    ? x.sections
-        .filter((s): s is Record<string, unknown> => isObj(s) && typeof s.content === 'string' && !!s.content.trim())
-        .slice(0, 12)
-        .map((s) => ({
-          heading: typeof s.heading === 'string' ? s.heading.slice(0, 200) : '',
-          content: (s.content as string).trim().slice(0, 6000),
-        }))
-    : []
-  return { content: x.content.trim().slice(0, 12000), sections }
-}
+
 export type LaeSpec =
   | CalculatorSpec
   | DiagramSpec
@@ -93,13 +122,137 @@ export type LaeSpec =
   | TableSpec
   | SlidesSpec
   | CourseSpec
-export interface LaeDoing { type: string; spec?: LaeSpec | null }
 
-export function isObj(x: unknown): x is Record<string, unknown> {
-  return !!x && typeof x === 'object' && !Array.isArray(x)
+export interface LaeDoing {
+  type: string
+  spec?: LaeSpec | null
 }
 
-export function asDoing(type: string | null | undefined, spec: unknown): LaeDoing | null {
+export interface LaePayload {
+  direct?: string
+  understanding?: unknown
+  claims?: unknown[]
+  doing?: LaeDoing | null
+  next?: unknown
+  [key: string]: unknown
+}
+
+export interface GatewayLivingAnswerResponse {
+  request_id?: string
+  status?: string
+  response?: {
+    id?: string
+    type?: string
+    text?: string
+    lae?: LaePayload | null
+    language?: string
+    identity?: string
+    citations?: unknown[]
+    attachments?: unknown[]
+  }
+  execution?: Record<string, unknown>
+  intelligence?: Record<string, unknown>
+  usage?: Record<string, unknown>
+  error?: unknown
+}
+
+export function isObj(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function cleanText(value: unknown, max = 12000): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : ''
+}
+
+function cleanSections(value: unknown): LongExplanation['sections'] {
+  if (!Array.isArray(value)) return []
+
+  return value
+    .filter((section): section is Record<string, unknown> =>
+      isObj(section) && typeof section.content === 'string' && !!section.content.trim(),
+    )
+    .slice(0, 12)
+    .map((section) => ({
+      heading: cleanText(section.heading, 200),
+      content: cleanText(section.content, 6000),
+    }))
+}
+
+export function asLongExplanation(value: unknown): LongExplanation | null {
+  if (typeof value === 'string') {
+    const content = cleanText(value)
+    return content ? { content } : null
+  }
+
+  if (!isObj(value)) return null
+
+  const content = cleanText(value.content)
+  if (!content) return null
+
+  return {
+    content,
+    sections: cleanSections(value.sections),
+  }
+}
+
+function validSpecForType(type: string, spec: Record<string, unknown>): boolean {
+  switch (type) {
+    case 'calculator':
+      return Array.isArray(spec.vars) && Array.isArray(spec.outputs)
+    case 'diagram':
+      return ['rect', 'square', 'circle', 'triangle'].includes(String(spec.shape))
+    case 'quiz':
+      return Array.isArray(spec.questions)
+    case 'document':
+      return Array.isArray(spec.blocks)
+    case 'table':
+      return Array.isArray(spec.cols) && Array.isArray(spec.rows)
+    case 'slides':
+      return Array.isArray(spec.slides)
+    case 'course':
+      return Array.isArray(spec.lessons)
+    default:
+      return false
+  }
+}
+
+/**
+ * Backward-compatible conversion used by MessageBubble:
+ * asDoing(message.doing, message.doingSpec)
+ */
+export function asDoing(
+  type: string | null | undefined,
+  spec: unknown,
+): LaeDoing | null {
   if (!type || type === 'none' || type === 'error') return null
-  return { type, spec: isObj(spec) ? (spec as unknown as LaeSpec) : null }
+  if (!isObj(spec) || !validSpecForType(type, spec)) return null
+
+  return {
+    type,
+    spec: spec as unknown as LaeSpec,
+  }
+}
+
+/** Extract a doing object when a payload already contains one. */
+export function asLaeDoing(value: unknown): LaeDoing | null {
+  if (!isObj(value) || typeof value.type !== 'string') return null
+  return asDoing(value.type, value.spec)
+}
+
+/** Safely reads a structured LAE response without changing its gateway shape. */
+export function asLaePayload(value: unknown): LaePayload | null {
+  if (!isObj(value)) return null
+
+  const doing = asLaeDoing(value.doing)
+
+  // Fix vs delivered: the delivered spread kept the RAW doing even when
+  // asLaeDoing rejected it ({...value} re-added value.doing), so an
+  // invalid doing survived a function documented as safe. The raw
+  // doing is dropped unless it validates.
+  const { doing: _rawDoing, ...rest } = value
+
+  return {
+    ...rest,
+    ...(doing ? { doing } : {}),
+  }
 }

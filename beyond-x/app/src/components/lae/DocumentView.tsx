@@ -1,64 +1,131 @@
-import type { ReactNode } from 'react'
-import type { DocBlock, DocumentSpec } from '../../lib/lae-types'
-import { CodeBlock } from '../../lib/md-inline'
+import { FileText } from 'lucide-react'
+import type { CSSProperties, ReactNode } from 'react'
+import type { DocumentSpec, DocBlock } from '../../lib/lae-types'
+import { CodeBlock, renderInline } from '../../lib/md-inline'
 
-/** Living document: title + blocks (h1/h2/h3, p, ul/ol grouped, quote,
- *  code, math). Marks: bold / italic / underline / colour / highlight. */
-function markText(b: DocBlock): ReactNode {
-  let node: ReactNode = b.text
-  const m = b.marks
-  if (!m) return node
-  if (m.b) node = <strong>{node}</strong>
-  if (m.i) node = <em>{node}</em>
-  if (m.u) node = <span className="underline">{node}</span>
-  if (m.c) node = <span style={{ color: m.c }}>{node}</span>
-  if (m.hl) node = <span className="bg-yellow-200 dark:bg-yellow-800">{node}</span>
-  return node
+function safeColor(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const color = value.trim()
+  if (
+    /^#[0-9a-fA-F]{3,8}$/.test(color) ||
+    /^(rgb|rgba|hsl|hsla)\([\d\s.,%/+-]+\)$/.test(color)
+  ) return color
+  return undefined
+}
+
+function blockClass(block: DocBlock): string {
+  const marks = block.marks
+  return [
+    marks?.b ? 'font-bold' : '',
+    marks?.i ? 'italic' : '',
+    marks?.u ? 'underline' : '',
+    marks?.hl ? 'rounded bg-yellow-200 px-0.5 dark:bg-yellow-900/60' : '',
+  ].filter(Boolean).join(' ')
+}
+
+function BlockContent({ block }: { block: DocBlock }) {
+  const text = typeof block.text === 'string' ? block.text : ''
+  const cls = blockClass(block)
+  const style: CSSProperties = {}
+  const color = safeColor(block.marks?.c)
+  if (color) style.color = color
+
+  switch (block.k) {
+    case 'h1':
+      return <h3 className={`text-[18px] font-bold leading-8 ${cls}`} style={style}>{renderInline(text)}</h3>
+    case 'h2':
+      return <h4 className={`text-[16px] font-bold leading-7 ${cls}`} style={style}>{renderInline(text)}</h4>
+    case 'h3':
+      return <h5 className={`text-[15px] font-semibold leading-7 ${cls}`} style={style}>{renderInline(text)}</h5>
+    case 'ul':
+      return (
+        <ul className={`list-disc space-y-1 ps-5 ${cls}`} style={style}>
+          {text.split('\n').filter(Boolean).slice(0, 80).map((line, index) => (
+            <li key={index}>{renderInline(line)}</li>
+          ))}
+        </ul>
+      )
+    case 'ol':
+      return (
+        <ol className={`list-decimal space-y-1 ps-5 ${cls}`} style={style}>
+          {text.split('\n').filter(Boolean).slice(0, 80).map((line, index) => (
+            <li key={index}>{renderInline(line)}</li>
+          ))}
+        </ol>
+      )
+    case 'quote':
+      return (
+        <blockquote className={`border-s-2 border-line ps-3 text-muted dark:border-dark-surface dark:text-dark-muted ${cls}`} style={style}>
+          {renderInline(text)}
+        </blockquote>
+      )
+    case 'code':
+      // Live-main behaviour: code blocks render through CodeBlock
+      // (copy button); the delivered plain <pre> dropped the copy action.
+      return <CodeBlock code={text} lang="" />
+    case 'math':
+      return (
+        <div dir="ltr" className="overflow-x-auto rounded-lg bg-black/5 px-3 py-2 text-center font-mono text-[13px] dark:bg-white/10">
+          {text}
+        </div>
+      )
+    case 'p':
+    default:
+      return <p className={`whitespace-pre-wrap ${cls}`} style={style}>{renderInline(text)}</p>
+  }
 }
 
 export default function DocumentView({ spec }: { spec: DocumentSpec }) {
-  const blocks = Array.isArray(spec.blocks) ? spec.blocks : []
-  if (!blocks.length) return null
+  const blocks = Array.isArray(spec?.blocks) ? spec.blocks.slice(0, 150) : []
+  const title = typeof spec?.title === 'string' ? spec.title : ''
+
+  if (!blocks.length && !title) return null
+
+  // List grouping: live main grouped CONSECUTIVE ul/ol blocks into one
+  // list (one block per item); the delivered code split ONE block's
+  // text on \n lines. The gateway validator constrains neither shape,
+  // so both are supported: consecutive same-kind list blocks merge,
+  // and each block's \n-separated lines become items.
   const out: ReactNode[] = []
   let i = 0
   while (i < blocks.length) {
-    const b = blocks[i]
-    if (b.k === 'ul' || b.k === 'ol') {
-      const kind = b.k
-      const items: DocBlock[] = []
-      while (i < blocks.length && blocks[i].k === kind) { items.push(blocks[i]); i++ }
+    const block = blocks[i]
+    if (block.k === 'ul' || block.k === 'ol') {
+      const kind = block.k
+      const items: { text: string; marks?: DocBlock['marks'] }[] = []
+      while (i < blocks.length && blocks[i].k === kind) {
+        const b = blocks[i]
+        const text = typeof b.text === 'string' ? b.text : ''
+        for (const line of text.split('\n').filter(Boolean).slice(0, 80)) {
+          items.push({ text: line, marks: b.marks })
+        }
+        i++
+      }
       const List = kind === 'ul' ? 'ul' : 'ol'
       out.push(
-        <List key={i} className={`my-1 ${kind === 'ul' ? 'list-disc' : 'list-decimal'} space-y-0.5 ps-5 text-[15.5px] leading-7`}>
-          {items.map((it, ii) => <li key={ii}>{markText(it)}</li>)}
+        <List key={i} className={`${kind === 'ol' ? 'list-decimal' : 'list-disc'} space-y-1 ps-5`}>
+          {items.map((item, itemIndex) => (
+            <li key={itemIndex}>{renderInline(item.text)}</li>
+          ))}
         </List>,
       )
       continue
     }
     const key = i
     i++
-    if (b.k === 'h1') out.push(<h1 key={key} className="mb-1 mt-3 text-[19px] font-bold leading-8">{markText(b)}</h1>)
-    else if (b.k === 'h2') out.push(<h2 key={key} className="mb-1 mt-3 text-[17px] font-bold leading-8">{markText(b)}</h2>)
-    else if (b.k === 'h3') out.push(<h3 key={key} className="mb-1 mt-2 text-[16px] font-semibold leading-7">{markText(b)}</h3>)
-    else if (b.k === 'quote')
-      out.push(
-        <blockquote key={key} className="my-2 border-s-2 border-accent pe-3 ps-3 text-[15.5px] leading-7 text-muted dark:text-dark-muted">
-          {markText(b)}
-        </blockquote>,
-      )
-    else if (b.k === 'code') out.push(<CodeBlock key={key} code={b.text} lang="" />)
-    else if (b.k === 'math')
-      out.push(
-        <div key={key} dir="ltr" className="my-2 rounded-lg bg-surface p-3 text-center text-[16px] dark:bg-dark-surface">
-          {b.text}
-        </div>,
-      )
-    else out.push(<p key={key} className="my-1 text-[15.5px] leading-7">{markText(b)}</p>)
+    out.push(<BlockContent key={key} block={block} />)
   }
+
   return (
-    <div className="my-2 rounded-xl border border-line bg-white p-3 dark:border-dark-surface dark:bg-dark-bg">
-      {spec.title ? <div className="mb-2 text-[17px] font-bold leading-8">{spec.title}</div> : null}
-      {out}
-    </div>
+    <article className="my-2 rounded-xl border border-line bg-surface p-3 dark:border-dark-surface dark:bg-dark-surface">
+      <header className="flex items-center gap-2 text-[15.5px] font-semibold leading-7">
+        <FileText className="h-5 w-5 shrink-0" />
+        <h3>{title || 'سند'}</h3>
+      </header>
+
+      <div className="mt-3 space-y-3 text-[14px] leading-7">
+        {out}
+      </div>
+    </article>
   )
 }

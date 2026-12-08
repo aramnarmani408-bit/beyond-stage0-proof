@@ -1,67 +1,128 @@
 import { useState } from 'react'
-import { ChevronDown, ExternalLink, Hammer } from 'lucide-react'
+import { BookOpen, ChevronDown, ExternalLink, GraduationCap, Play } from 'lucide-react'
 import type { CourseSpec } from '../../lib/lae-types'
 import { COURSE_BUILD_EVENT } from '../../lib/lae-types'
 import QuizView from './QuizView'
 
-/** Living course: expandable lessons in-chat + the quiz + the link that
- *  opens the same course in the living-courses engine (engineUrl is
- *  injected by the gateway, only for a `created` course).
- *  Q2 (JD35): the three course states. A `not_created` or
- *  `available_on_request` course NEVER renders an active-execution link
- *  — it shows the build-on-request path instead (the button sends
- *  "دا کورس جوړ کړه: <title>" via the AppViews event channel). A state
- *  is absent on legacy specs, which were built courses: they count as
- *  `created`. Lessons/quiz still render when present — they are draft
- *  content, not an execution link. */
 export default function CourseView({ spec }: { spec: CourseSpec }) {
-  const lessons = Array.isArray(spec.lessons) ? spec.lessons : []
-  const [open, setOpen] = useState<number | null>(0)
-  const state = spec.state === 'not_created' || spec.state === 'available_on_request' ? spec.state : 'created'
-  const isLive = state === 'created'
+  const lessons = Array.isArray(spec?.lessons) ? spec.lessons.slice(0, 40) : []
+  const [open, setOpen] = useState<number | null>(lessons.length ? 0 : null)
+  const [showQuiz, setShowQuiz] = useState(false)
+
+  if (!spec || (!lessons.length && !spec.title)) return null
+
+  const state = spec.state ?? 'created'
+  // Live-main behaviour (JD35 Q2): BOTH non-live states show the
+  // build-on-request path. The delivered file only offered the button
+  // for available_on_request, stranding not_created courses with no
+  // action at all.
+  const canRequestBuild = state === 'available_on_request' || state === 'not_created'
+
   const requestBuild = () => {
-    window.dispatchEvent(new CustomEvent(COURSE_BUILD_EVENT, { detail: { title: spec.title } }))
+    if (!canRequestBuild || typeof window === 'undefined') return
+
+    window.dispatchEvent(
+      new CustomEvent(COURSE_BUILD_EVENT, {
+        detail: { title: String(spec.title || '').slice(0, 200) },
+      }),
+    )
   }
-  if (!lessons.length && isLive) return null
+
   return (
-    <div className="my-2 rounded-xl border border-line bg-surface p-3 dark:border-dark-surface dark:bg-dark-surface">
-      {spec.title ? <div className="mb-2 text-[16px] font-bold leading-7">{spec.title}</div> : null}
-      <div className="space-y-2">
-        {lessons.map((ls, li) => {
-          const isOpen = open === li
-          return (
-            <div key={li} className="rounded-lg bg-white dark:bg-dark-bg">
-              <button
-                onClick={() => setOpen(isOpen ? null : li)}
-                className="flex w-full items-center gap-2 px-3 py-2.5 text-start text-[15px] font-medium"
-              >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[13px] font-semibold text-accent">
-                  {li + 1}
-                </span>
-                <span className="flex-1">{ls.title}</span>
-                <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {isOpen ? (
-                <div className="border-t border-line px-3 py-2 text-[15px] leading-7 dark:border-dark-surface">
-                  {ls.text ? <p>{ls.text}</p> : null}
-                  {ls.bullets && ls.bullets.length ? (
-                    <ul className="mt-1 list-disc space-y-0.5 ps-5">
-                      {ls.bullets.map((b, bi) => <li key={bi}>{b}</li>)}
-                    </ul>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          )
-        })}
+    <section className="my-2 rounded-xl border border-line bg-surface p-3 dark:border-dark-surface dark:bg-dark-surface">
+      <div className="flex items-center gap-2 text-[15.5px] font-semibold leading-7">
+        <GraduationCap className="h-5 w-5 shrink-0" />
+        <h3>{spec.title || 'د زده کړې کورس'}</h3>
       </div>
-      {spec.questions && spec.questions.length ? (
-        <div className="mt-3 border-t border-line pt-2 dark:border-dark-surface">
-          <div className="mb-1 text-[14px] font-semibold text-muted dark:text-dark-muted">پوښتنې</div>
-          <QuizView spec={{ questions: spec.questions }} />
+
+      {canRequestBuild && (
+        <p className="mt-1 text-[13px] text-muted dark:text-dark-muted">
+          دا کورس لا نه دی جوړ شوی؛ د جوړولو غوښتنه یې کولای شئ.
+        </p>
+      )}
+
+      {state === 'not_created' && (
+        <p className="mt-1 text-[13px] text-muted dark:text-dark-muted">
+          دا کورس اوس نه دی جوړ شوی.
+        </p>
+      )}
+
+      {lessons.length > 0 && (
+        <div className="mt-2 space-y-2">
+          {lessons.map((lesson, index) => {
+            const expanded = open === index
+            return (
+              <article
+                key={`${index}-${lesson.title}`}
+                className="overflow-hidden rounded-lg border border-line bg-white dark:border-dark-surface dark:bg-dark-bg"
+              >
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setOpen(expanded ? null : index)}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-[14px] font-medium"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <BookOpen className="h-4 w-4 shrink-0 text-muted dark:text-dark-muted" />
+                    <span>{index + 1}. {lesson.title || `درس ${index + 1}`}</span>
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {expanded && (
+                  <div className="border-t border-line px-3 py-2 text-[14px] leading-7 dark:border-dark-surface">
+                    {lesson.text ? (
+                      <p className="whitespace-pre-wrap">{lesson.text}</p>
+                    ) : null}
+
+                    {Array.isArray(lesson.bullets) && lesson.bullets.length > 0 && (
+                      <ul className="mt-1 list-disc space-y-1 ps-5">
+                        {lesson.bullets.slice(0, 30).map((bullet, bulletIndex) => (
+                          <li key={bulletIndex}>{bullet}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </article>
+            )
+          })}
         </div>
-      ) : null}
-      {isLive && spec.engineUrl ? (
+      )}
+
+      {canRequestBuild && (
+        <button
+          type="button"
+          onClick={requestBuild}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-black px-4 py-2 text-[13px] font-medium text-white dark:bg-white dark:text-black"
+        >
+          <Play className="h-4 w-4" />
+          کورس جوړ کړه
+        </button>
+      )}
+
+      {Array.isArray(spec.questions) && spec.questions.length > 0 && (
+        <div className="mt-3">
+          <button
+            type="button"
+            aria-expanded={showQuiz}
+            onClick={() => setShowQuiz((value) => !value)}
+            className="rounded-full border border-line px-3 py-1.5 text-[13px] dark:border-dark-surface"
+          >
+            {showQuiz ? 'پوښتنې پټې کړه' : 'د تمرین پوښتنې وښایه'}
+          </button>
+
+          {showQuiz && <QuizView spec={{ questions: spec.questions }} />}
+        </div>
+      )}
+
+      {/* Live-main restoration: a CREATED course carries engineUrl
+          (injected by the gateway) — the link that opens the same
+          course in the living-courses engine. The delivered file
+          dropped it entirely, so a built course had no way to open. */}
+      {state === 'created' && spec.engineUrl ? (
         <a
           href={spec.engineUrl}
           target="_blank"
@@ -71,21 +132,6 @@ export default function CourseView({ spec }: { spec: CourseSpec }) {
           <ExternalLink className="h-4 w-4" /> په ژوندي کورس کې یې خلاص کړه
         </a>
       ) : null}
-      {!isLive ? (
-        <div className="mt-3 rounded-lg bg-white p-3 dark:bg-dark-bg">
-          <div className="text-[14.5px] leading-7 text-muted dark:text-dark-muted">
-            {state === 'available_on_request'
-              ? 'دا کورس د غوښتنې لپاره چمتو دی — لا نه دی جوړ شوی.'
-              : 'دا کورس لا نه دی جوړ شوی.'}
-          </div>
-          <button
-            onClick={requestBuild}
-            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-2.5 text-[14.5px] font-medium text-white"
-          >
-            <Hammer className="h-4 w-4" /> کورس جوړ کړه
-          </button>
-        </div>
-      ) : null}
-    </div>
+    </section>
   )
 }

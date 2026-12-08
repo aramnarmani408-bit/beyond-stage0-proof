@@ -1,31 +1,57 @@
 import type { ReactNode } from 'react'
+import { Markdown } from './markdown'
+import { renderInline } from './md-inline'
 
-function renderBold(text: string): ReactNode {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((p, i) =>
-    p.startsWith('**') && p.endsWith('**') && p.length > 4 ? (
-      <strong key={i}>{p.slice(2, -2)}</strong>
-    ) : (
-      <span key={i}>{p}</span>
-    ),
+interface RichTextProps {
+  text?: string | null
+  parts?: string[] | null
+  className?: string
+}
+
+/**
+ * Single rendering entry point for ordinary answer text.
+ *
+ * - `parts`: already separated answer segments.
+ * - `text`: markdown-compatible answer.
+ *
+ * Neither path injects raw HTML.
+ */
+export function RichText({
+  text,
+  parts,
+  className = '',
+}: RichTextProps) {
+  const validParts = Array.isArray(parts)
+    ? parts.filter((part): part is string => typeof part === 'string' && !!part.trim()).slice(0, 200)
+    : []
+
+  if (validParts.length > 0) {
+    return (
+      <div className={`space-y-2 text-[15px] leading-7 ${className}`}>
+        {validParts.map((part, index) => (
+          <p key={index} className="whitespace-pre-wrap break-words">
+            {renderInline(part)}
+          </p>
+        ))}
+      </div>
+    )
+  }
+
+  if (typeof text !== 'string' || !text.trim()) return null
+
+  return (
+    <div className={`min-w-0 break-words text-[15px] leading-7 ${className}`}>
+      <Markdown text={text} />
+    </div>
   )
 }
 
-/** Minimal rich text: ``` fences stay LTR code blocks, **bold** renders bold.
- *  Full markdown lives in the md renderer (full build). */
+/**
+ * Live-main export restored: renderRich(text) was the old entry point.
+ * No file in the app calls it today, but the name is part of the live
+ * module contract, so it stays as a wrapper over the delivered
+ * <RichText> component (which renders strictly more than live did).
+ */
 export function renderRich(text: string): ReactNode {
-  return text.split(/(```[\s\S]*?```)/g).map((part, i) => {
-    if (part.startsWith('```')) {
-      const code = part.replace(/^```[a-zA-Z]*\n?/, '').replace(/```$/, '')
-      return (
-        <pre
-          key={i}
-          dir="ltr"
-          className="my-2 overflow-x-auto rounded-lg bg-surface p-3 text-left text-[13.5px] leading-6 text-ink dark:bg-dark-surface dark:text-dark-ink"
-        >
-          <code>{code}</code>
-        </pre>
-      )
-    }
-    return <span key={i}>{renderBold(part)}</span>
-  })
+  return <RichText text={text} />
 }

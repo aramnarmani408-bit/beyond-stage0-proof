@@ -1,65 +1,208 @@
-import { useState } from 'react'
-import { hadith, type HadithResult } from '../../lib/cap-islamic'
-import { Btn, Input, Err, Note } from './panel-ui'
+import { useEffect, useState } from 'react'
+import { OrnatePage } from './OrnatePage'
+import { OrnateMarks } from './OrnateMarks'
+import { hadith } from '../../lib/cap-islamic'
 
-/** Hadith by collection + number (one hadith per file, fetched live). */
+const NAMES: Record<string, string> = {
+  bukhari: 'صحيح البخاري',
+  muslim: 'صحيح مسلم',
+  abudawud: 'سنن أبي داود',
+  tirmidhi: 'جامع الترمذي',
+  nasai: 'سنن النسائي',
+  ibnmajah: 'سنن ابن ماجه',
+  malik: 'موطأ مالك',
+  ahmad: 'مسند أحمد',
+}
 
-const COLLECTIONS = ['bukhari', 'muslim', 'tirmidhi', 'abudawud', 'nasai', 'ibnmajah']
+interface HadithViewProps {
+  collection: string
+  n: number
+  onClose?: () => void
+}
 
-export default function HadithView() {
-  const [collection, setCollection] = useState('bukhari')
-  const [num, setNum] = useState('1')
-  const [r, setR] = useState<HadithResult | null>(null)
-  const [busy, setBusy] = useState(false)
+interface HadithLive {
+  text: string
+  translation: string
+  book: number
+  section: string
+  grades: unknown[]
+  collectionName: string
+}
+
+function displayGrades(grades: unknown[]): string {
+  return grades
+    .map((grade) => {
+      if (typeof grade === 'string') return grade
+      if (
+        typeof grade === 'number' ||
+        typeof grade === 'boolean'
+      ) {
+        return String(grade)
+      }
+      if (
+        grade &&
+        typeof grade === 'object' &&
+        'grade' in grade &&
+        typeof grade.grade === 'string'
+      ) {
+        return grade.grade
+      }
+      return ''
+    })
+    .filter(Boolean)
+    .join('، ')
+}
+
+export function HadithView({
+  collection,
+  n,
+  onClose,
+}: HadithViewProps) {
+  const [live, setLive] = useState<HadithLive | null>(null)
+  const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
 
-  async function open() {
-    const n = Number(num)
-    if (!Number.isInteger(n) || n < 1) {
-      setErr('صحیح شمېره ولیکه.')
-      return
-    }
-    setBusy(true)
+  useEffect(() => {
+    let alive = true
+    setLive(null)
     setErr('')
-    try {
-      setR(await hadith(collection, n))
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'نامعلومه تېروتنه')
-    } finally {
-      setBusy(false)
+    setLoading(true)
+    hadith(collection, n)
+      .then((r) => {
+        if (!alive) return
+        setLive({
+          text: r.text,
+          translation: r.translation?.text ?? '',
+          book: r.citation.book,
+          section: r.citation.section,
+          grades: Array.isArray(r.citation.grades)
+            ? r.citation.grades
+            : [],
+          collectionName:
+            r.citation.collection_name ||
+            NAMES[collection] ||
+            collection,
+        })
+      })
+      .catch((e: unknown) => {
+        if (!alive) return
+        setErr(
+          e instanceof Error
+            ? e.message
+            : 'د حدیث په ترلاسه کولو کې ستونزه پېښه شوه.',
+        )
+      })
+      .finally(() => {
+        if (alive) setLoading(false)
+      })
+    return () => {
+      alive = false
     }
+  }, [collection, n])
+
+  const retry = () => {
+    setLoading(true)
+    setErr('')
+    hadith(collection, n)
+      .then((r) => {
+        setLive({
+          text: r.text,
+          translation: r.translation?.text ?? '',
+          book: r.citation.book,
+          section: r.citation.section,
+          grades: Array.isArray(r.citation.grades)
+            ? r.citation.grades
+            : [],
+          collectionName:
+            r.citation.collection_name ||
+            NAMES[collection] ||
+            collection,
+        })
+      })
+      .catch((e: unknown) => {
+        setErr(
+          e instanceof Error
+            ? e.message
+            : 'د حدیث په ترلاسه کولو کې ستونزه پېښه شوه.',
+        )
+      })
+      .finally(() => setLoading(false))
   }
 
+  const grades = live ? displayGrades(live.grades) : ''
+
   return (
-    <div className="space-y-2">
-      <div className="flex gap-2">
-        <select
-          value={collection}
-          onChange={(e) => setCollection(e.target.value)}
-          className="rounded-xl border border-line bg-white px-2 py-2 text-sm dark:bg-[#3a3a3a] dark:text-white dark:border-[#555]"
-        >
-          {COLLECTIONS.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-        <Input value={num} onChange={setNum} type="number" placeholder="شمېره" />
-        <Btn primary onClick={open} disabled={busy}>
-          وګوره
-        </Btn>
+    <OrnatePage
+      title={NAMES[collection] ?? collection}
+      subtitle={`حديث رقم ${n}`}
+      onClose={onClose}
+    >
+      <div className="flex min-w-0 flex-col items-center gap-3 text-center">
+        <OrnateMarks label="د حدیث زینتي نښه" />
+        {loading && (
+          <p role="status" className="py-4 text-sm text-neutral-500">
+            حدیث ترلاسه کېږي...
+          </p>
+        )}
+        {err && (
+          <div
+            role="alert"
+            className="w-full rounded-lg border border-red-200 bg-red-50 p-3"
+          >
+            <p className="text-sm text-red-700">{err}</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-3 rounded-full border border-red-300 px-4 py-2 text-xs text-red-700"
+            >
+              بیا هڅه
+            </button>
+          </div>
+        )}
+        {live && (
+          <>
+            <p
+              dir="rtl"
+              lang="ar"
+              className="w-full break-words text-xl leading-[2.2] text-[#1d2b1f]"
+              style={{ fontFamily: 'serif' }}
+            >
+              {live.text}
+            </p>
+            {live.translation && (
+              <div className="w-full border-t border-[#c8a24a]/40 pt-4 text-right">
+                <p className="mb-2 text-xs font-semibold text-[#8a6d2b]">
+                  ژباړه
+                </p>
+                <p
+                  dir="rtl"
+                  className="break-words text-sm leading-8 text-[#1d2b1f]"
+                >
+                  {live.translation}
+                </p>
+              </div>
+            )}
+            <div className="w-full border-t border-[#c8a24a]/30 pt-3 text-right">
+              <p className="text-xs leading-7 text-neutral-600">
+                ټولګه: {live.collectionName}
+              </p>
+              <p className="text-xs leading-7 text-neutral-600">
+                کتاب: {live.book}
+              </p>
+              {live.section && (
+                <p className="text-xs leading-7 text-neutral-600">
+                  برخه: {live.section}
+                </p>
+              )}
+              {grades && (
+                <p className="text-xs leading-7 text-neutral-600">
+                  درجه: {grades}
+                </p>
+              )}
+            </div>
+          </>
+        )}
       </div>
-      {err && <Err msg={err} />}
-      {r && (
-        <div className="space-y-2">
-          <p className="text-right text-base leading-loose text-ink dark:text-white">{r.text}</p>
-          <p className="text-sm leading-relaxed text-ink dark:text-white">{r.translation.text}</p>
-          <Note>
-            {r.citation.collection_name} — کتاب {r.citation.book}، حدیث {r.citation.hadith}
-            {r.citation.section ? ` — ${r.citation.section}` : ''}
-          </Note>
-        </div>
-      )}
-    </div>
+    </OrnatePage>
   )
 }

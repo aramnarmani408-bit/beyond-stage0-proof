@@ -1,13 +1,88 @@
 import { useState } from 'react'
 import { quranAyah, hadith, type QuranAyahResult, type HadithResult } from '../../lib/cap-islamic'
 import { Box, Btn, Input, Err } from './panel-ui'
-import OrnatePage from './OrnatePage'
+import { OrnatePage } from './OrnatePage'
 import { loadMarks, storeMarks, MarksList, type Mark } from './OrnateMarks'
+
+import type { ReactNode } from 'react'
+
+export const ORNATE = {
+  gold: '#c8a24a',
+  goldDark: '#8a6d2b',
+  green: '#1d5c3a',
+  parchment: '#f7f1dd',
+  ink: '#1d2b1f',
+  muted: '#756c58',
+  border: '#e4d5a8',
+} as const
+
+interface OrnateViewProps {
+  children: ReactNode
+  title?: string
+  className?: string
+}
+
+export function OrnateView({
+  children,
+  title,
+  className = '',
+}: OrnateViewProps) {
+  return (
+    <article
+      dir="rtl"
+      lang="ps"
+      aria-label={title || 'کتاب اسلامي'}
+      className={`relative overflow-hidden rounded-2xl border-2 p-[3px] ${className}`}
+      style={{
+        borderColor: ORNATE.gold,
+        background:
+          'linear-gradient(135deg, #c8a24a, #efe3b0 40%, #c8a24a)',
+      }}
+    >
+      <div
+        className="relative overflow-hidden rounded-[13px] px-4 py-5 sm:px-6"
+        style={{
+          background:
+            'linear-gradient(180deg, #f7f1dd, #fbf7e9)',
+          color: ORNATE.ink,
+        }}
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-5 top-2 h-px"
+          style={{ background: ORNATE.border }}
+        />
+        {title && (
+          <header className="mb-5 text-center">
+            <p
+              className="text-base font-semibold tracking-wide"
+              style={{ color: ORNATE.green }}
+            >
+              {title}
+            </p>
+            <div
+              className="mx-auto mt-2 h-px w-20"
+              style={{ background: ORNATE.gold }}
+            />
+          </header>
+        )}
+        <div className="relative min-w-0">
+          {children}
+        </div>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-5 bottom-2 h-px"
+          style={{ background: ORNATE.border }}
+        />
+      </div>
+    </article>
+  )
+}
 
 /** Ornate book: Quran / Hadith in a decorated book page, verbatim
  *  text fetched live, with bookmarks saved on-device. */
 
-export default function OrnateView() {
+export default function OrnateBookPanel() {
   const [mode, setMode] = useState<'quran' | 'hadith'>('quran')
   const [surah, setSurah] = useState('1')
   const [ayahN, setAyahN] = useState('1')
@@ -106,7 +181,12 @@ export default function OrnateView() {
         {(ayah || hadithR) && <Btn onClick={saveMark}>نښه کړه</Btn>}
       </div>
       {err && <Err msg={err} />}
-      {arabic && <OrnatePage arabic={arabic} translation={translation} citation={citation} />}
+      {arabic && (
+        <OrnatePage title="ښکلی کتاب" subtitle={citation}>
+          <p className="text-right text-xl leading-loose text-ink dark:text-white">{arabic}</p>
+          <p className="mt-3 text-sm leading-relaxed text-ink dark:text-white">{translation}</p>
+        </OrnatePage>
+      )}
       <MarksList marks={marks} onOpen={openMark} />
     </Box>
   )
