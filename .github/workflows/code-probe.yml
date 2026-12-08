@@ -1,30 +1,20 @@
-# BEYOND X stage 9: probe all 21 programming-language toolchains
-# on the runner and publish the report as a pre-release asset.
-# Dispatch-only (the coordinator dispatches it ONCE at build;
-# the gateway stores the report in D1 as the __probe__ row).
-# The build_key input exists because the gateway's /v1/builds
-# dispatch sends inputs.build_key — GitHub 422s on undeclared
-# inputs, so it is declared here (unused by the steps).
 name: Code toolchain probe
 on:
   workflow_dispatch:
     inputs:
       build_key:
-        description: Build key from the gateway dispatch (unused)
         required: false
         type: string
-permissions:
-  contents: write
+permissions: {}
 jobs:
   probe:
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
-      - uses: actions/checkout@v4
       - name: Probe toolchains
         run: |
           python3 - <<'PYEOF'
           import json, shutil, subprocess
-          # (registry id, binary, version args, note)
           CHECKS = [
             ("c", "gcc", ["--version"], ""),
             ("cpp", "g++", ["--version"], ""),
@@ -51,8 +41,6 @@ jobs:
           report = {}
           for lang, binary, args, note in CHECKS:
             if binary is None:
-              # HTML/CSS are preview-only (the browser is the
-              # toolchain); GraphQL has no CLI at all.
               found = lang in ("html", "css")
               report[lang] = {"found": found,
                 "version": "browser preview" if found else None,
@@ -82,8 +70,30 @@ jobs:
             json.dump(report, f, indent=2)
           print(json.dumps(report, indent=2))
           PYEOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: code-probe-report
+          path: probe-report.json
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: probe
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      RUN_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: code-probe-report
+          path: artifact
+      - name: Validate artifact
+        run: |
+          python3 -c "import json,os,sys; d=json.load(open('artifact/probe-report.json')); sys.exit(0 if isinstance(d,dict) and os.path.getsize('artifact/probe-report.json')<=65536 else 2)"
       - name: Publish probe pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create code-probe-run-${{ github.run_number }} --prerelease --title "Code probe run ${{ github.run_number }}" --notes "21-language toolchain probe for BEYOND X stage 9." probe-report.json
+          gh release create "code-probe-run-${RUN_NUMBER}" --prerelease --title "Code probe run ${RUN_NUMBER}" --notes "21-language toolchain probe for BEYOND X stage 9." artifact/probe-report.json
