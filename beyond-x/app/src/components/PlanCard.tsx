@@ -24,6 +24,16 @@ export default function PlanCard({ plan }: { plan: Plan }) {
           <li key={s}>{s}</li>
         ))}
       </ul>
+      {plan.stack ? (
+        <div className="mt-2 rounded-lg bg-white p-2 text-[13.5px] leading-6 text-ink dark:bg-dark-bg dark:text-dark-ink">
+          <div className="font-semibold">وړاندیز شوی سټېک: {plan.stack.framework === 'html' ? 'HTML (یوازې یوه فایل)' : 'React'}</div>
+          <div>{plan.stack.reason}</div>
+          <div className="text-muted dark:text-dark-muted">
+            ساتنه: {plan.stack.storage === 'localStorage' ? 'localStorage (په دې پروټوټایپ کې)' : 'D1'} · اندروید: {plan.stack.android}
+          </div>
+          <div className="text-muted dark:text-dark-muted">{plan.stack.previewNote}</div>
+        </div>
+      ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
         <Btn primary onClick={() => fire(PLAN_CONFIRM_EVENT)} disabled={done}>
           {done ? 'تایید شو ✓' : 'هو، جوړ یې کړه'}

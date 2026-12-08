@@ -9,7 +9,9 @@ export const GATEWAY_BASE =
 export const GATEWAY_ORIGIN =
   (import.meta.env.VITE_GATEWAY_ORIGIN as string | undefined) ||
   'https://beyond-build-gateway.aramnarmani408.workers.dev'
-export const BACKEND_BASE = 'https://beyondx-backend.aramnarmani408.workers.dev'
+export const BACKEND_BASE =
+  (import.meta.env.VITE_BACKEND_BASE as string | undefined) ||
+  'https://beyondx-backend.aramnarmani408.workers.dev'
 export const APP_VERSION = '0.1.0'
 
 let token: string | null = null

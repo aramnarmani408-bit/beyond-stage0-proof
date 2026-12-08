@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { codeGenerate } from '../../lib/cap-code'
 import { saveBuilt, downloadText } from '../../lib/builder-store'
-import { createRecord, getActiveProject } from '../../lib/project-record'
+import { createRecord } from '../../lib/project-record'
 import { recordFiles } from '../../lib/project-versions'
 import { Box, Btn, Input, Area, Err, Note, CodeBlock } from './panel-ui'
 
@@ -40,7 +40,10 @@ export default function WebsiteView({ spec }: { spec: Record<string, unknown> })
       if (!next) throw new Error(r.reason || 'خالي ځواب — بیا هڅه وکړه')
       setHtml(next)
       setSaved(false)
-      const rec = getActiveProject() ?? createRecord(title, 'website', p)
+      // R-3: always a fresh record for this builder's own output —
+      // never reuse the global active project (that silently replaced
+      // a workspace project's files with this single index.html).
+      const rec = createRecord(title, 'website', p)
       recordFiles(rec.manifest.projectId, [{ path: 'index.html', content: next }])
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'نامعلومه تېروتنه')

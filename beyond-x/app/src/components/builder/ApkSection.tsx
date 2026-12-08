@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { appBuildRequest, pollAppBuild, type AppBuildStatus, type ApkAuthorization } from '../../lib/cap-appbuild'
-import { getActiveProject } from '../../lib/project-record'
+import { getRecord } from '../../lib/project-record'
 import { uid } from '../../lib/store'
 import { Btn, Err } from './panel-ui'
 import AppBuildStatusView, { type BuildStep } from './AppBuildStatus'
@@ -12,7 +12,7 @@ import AppBuildStatusView, { type BuildStep } from './AppBuildStatus'
  *  A retry reuses the same requestId (no duplicate job); a FAILED build
  *  needs a fresh requestId on the next confirm. */
 
-export default function ApkSection({ name, desc, html, version }: { name: string; desc: string; html: string; version: number }) {
+export default function ApkSection({ name, desc, html, version, projectId }: { name: string; desc: string; html: string; version: number; projectId: string }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [step, setStep] = useState<BuildStep>('describe')
@@ -29,7 +29,9 @@ export default function ApkSection({ name, desc, html, version }: { name: string
 
   async function buildApk() {
     const appName = name.trim() || 'زما اپ'
-    const rec = getActiveProject()
+    // R-3: authorize against THIS builder's explicit project, never
+    // whatever the global active pointer happens to name.
+    const rec = projectId ? getRecord(projectId) : null
     if (!rec) {
       setErr('لومړی اپ جوړ کړه.')
       return

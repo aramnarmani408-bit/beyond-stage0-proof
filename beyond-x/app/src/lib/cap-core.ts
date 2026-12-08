@@ -5,7 +5,8 @@ import { clearSession, GATEWAY_BASE, guestSession } from './gateway'
  *  usage, error}; the vanilla rule applies: status must be
  *  success/partial/failed AND response must exist with identity "beyondx".
  *  429 → RateLimit, 401 → Unauthorized (token cleared, retried once),
- *  404 → NotFound, other non-OK → Network (with the gateway's message
+ *  404 → NotFound, 409 needs_clarification → NeedsClarificationError
+ *  (typed, with questions), other non-OK → Network (gateway message
  *  when present), abort → Timeout. */
 
 export interface CapResponse {
@@ -16,7 +17,25 @@ export interface CapResponse {
 interface Envelope {
   status?: string
   response?: CapResponse
-  error?: string
+  error?: string | null
+  request_id?: string
+}
+
+/** R-5: the gateway's 409 needs_clarification is a question for the
+ *  user, not a failure — it must never degrade to a generic 'Network'
+ *  error (its envelope error is null). Carries everything the UI
+ *  needs to ask and to resume the same request with the answer. */
+export class NeedsClarificationError extends Error {
+  readonly questions: string[]
+  readonly summary: string
+  readonly requestId: string | null
+  constructor(questions: string[], summary: string, requestId: string | null) {
+    super(summary || 'Needs clarification')
+    this.name = 'NeedsClarificationError'
+    this.questions = questions
+    this.summary = summary
+    this.requestId = requestId
+  }
 }
 
 async function rawFetch(path: string, init: RequestInit, ms = 60000): Promise<Response> {
@@ -43,7 +62,20 @@ async function mapError(r: Response): Promise<Error> {
   if (r.status === 404) return new Error('NotFound')
   let msg = 'Network'
   try {
-    const j = (await r.json()) as { error?: string }
+    const j = (await r.json()) as Envelope
+    if (
+      r.status === 409 &&
+      j.status === 'needs_clarification' &&
+      Array.isArray(j.response?.questions)
+    ) {
+      return new NeedsClarificationError(
+        (j.response.questions as unknown[]).filter(
+          (q): q is string => typeof q === 'string',
+        ),
+        typeof j.response.summary === 'string' ? j.response.summary : '',
+        typeof j.request_id === 'string' ? j.request_id : null,
+      )
+    }
     if (j.error) msg = j.error
   } catch { /* keep Network */ }
   return new Error(msg)

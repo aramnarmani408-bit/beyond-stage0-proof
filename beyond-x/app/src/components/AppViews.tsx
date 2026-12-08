@@ -3,6 +3,7 @@ import ConversationView from './ConversationView'
 import HistoryView from './HistoryView'
 import HomeView from './HomeView'
 import ProfileView from './ProfileView'
+import WorkspaceView from './workspace/WorkspaceView'
 import type { Chat, GatewayStatus, Settings, View } from '../lib/types'
 import { COURSE_BUILD_EVENT } from '../lib/lae-types'
 
@@ -34,6 +35,14 @@ export interface AppViewsProps {
   onArchive: (id: string) => void
   onShare: (id: string) => void
   onSettingsChange: (s: Settings) => void
+  /** Workspace Prototype v1: dashboard + workspace wiring. */
+  wsKey: number
+  wsProjectId: string | null
+  wsPrompt: { text: string; n: number } | null
+  onNewProject: () => void
+  onOpenProject: (id: string) => void
+  onDashboardSubmit: (t: string) => void
+  onWorkspaceBack: () => void
 }
 
 export default function AppViews(p: AppViewsProps) {
@@ -50,7 +59,26 @@ export default function AppViews(p: AppViewsProps) {
     return () => window.removeEventListener(COURSE_BUILD_EVENT, onBuild)
   }, [p.onSuggestion])
   if (p.view === 'home')
-    return <HomeView chats={p.chats} onSuggestion={p.onSuggestion} onSelect={p.onSelectChat} />
+    return (
+      <HomeView
+        chats={p.chats}
+        onSuggestion={p.onSuggestion}
+        onSelect={p.onSelectChat}
+        onNewProject={p.onNewProject}
+        onOpenProject={p.onOpenProject}
+        onDashboardSubmit={p.onDashboardSubmit}
+      />
+    )
+  if (p.view === 'workspace')
+    return (
+      <WorkspaceView
+        key={p.wsKey}
+        projectId={p.wsProjectId}
+        initialPrompt={p.wsPrompt}
+        onBack={p.onWorkspaceBack}
+        onNewProject={p.onNewProject}
+      />
+    )
   if (p.view === 'conversation')
     return (
       <ConversationView

@@ -35,25 +35,60 @@ function hasLS(): boolean {
 }
 function loadAll(): ProjectRecord[] {
   if (!hasLS()) return mem ?? []
+  const raw = (() => { try { return localStorage.getItem(KEY) } catch { return null } })()
+  if (!raw) return []
   try {
-    const raw = localStorage.getItem(KEY)
-    const list = raw ? (JSON.parse(raw) as ProjectRecord[]) : []
-    return Array.isArray(list) ? list : []
-  } catch { return [] }
+    const list = JSON.parse(raw) as ProjectRecord[]
+    if (Array.isArray(list)) return list
+    throw new Error('not a list')
+  } catch {
+    // W-1: never let a later save overwrite the only (corrupt) copy.
+    try { if (!localStorage.getItem(KEY + '-corrupt-backup')) localStorage.setItem(KEY + '-corrupt-backup', raw) } catch { /* ignore */ }
+    return []
+  }
 }
-function storeAll(list: ProjectRecord[]): void {
-  const kept = list.slice(0, MAX_PROJECTS)
-  if (!hasLS()) { mem = kept; return }
-  try { localStorage.setItem(KEY, JSON.stringify(kept)) } catch { /* full */ }
+/** W-1/W-2: saving reports failure instead of silently losing a
+ *  project (quota) or silently evicting the oldest one (limit). */
+export type SaveResult =
+  | { ok: true; pruned?: boolean }
+  | { ok: false; reason: 'quota' | 'project-limit'; candidate?: string }
+function storeAll(list: ProjectRecord[]): SaveResult {
+  if (!hasLS()) { mem = list; return { ok: true } }
+  try { localStorage.setItem(KEY, JSON.stringify(list)); return { ok: true } } catch {
+    const pruned = list.map((r, i) =>
+      i < 3 ? r : { ...r, versions: r.versions.slice(-2), activity: r.activity.slice(-10) })
+    try { localStorage.setItem(KEY, JSON.stringify(pruned)); return { ok: true, pruned: true } }
+    catch { return { ok: false, reason: 'quota' } }
+  }
 }
-export function saveRecord(r: ProjectRecord): void {
+export function saveRecord(r: ProjectRecord): SaveResult {
   const list = loadAll()
   const i = list.findIndex((x) => x.manifest.projectId === r.manifest.projectId)
-  if (i >= 0) list[i] = r; else list.unshift(r)
-  storeAll(list)
+  if (i >= 0) { list.splice(i, 1); list.unshift(r) } // true LRU order
+  else if (list.length >= MAX_PROJECTS)
+    return { ok: false, reason: 'project-limit', candidate: list[list.length - 1]?.manifest.name }
+  else list.unshift(r)
+  return storeAll(list)
 }
 export function snap(m: ProjectManifest): ProjectManifest {
   return { ...m, files: m.files.map((f) => ({ ...f })) }
+}
+
+/** R-3 rule 5: content hash of a manifest (version + every file path
+ *  and content). A write based on a stale hash is refused, so one
+ *  generate cannot silently wipe another's fresh change. FNV-1a —
+ *  a change detector, not a security hash. */
+export function manifestHash(m: ProjectManifest): string {
+  let h = 0x811c9dc5
+  const mix = (t: string) => {
+    for (let i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i)
+      h = Math.imul(h, 0x01000193)
+    }
+  }
+  mix(String(m.version))
+  for (const f of m.files) { mix('\0' + f.path + '\0'); mix(f.content) }
+  return (h >>> 0).toString(16)
 }
 
 export function listRecords(): ProjectRecord[] { return loadAll() }
@@ -95,7 +130,11 @@ export function createRecord(
     activity: [{ at: Date.now(), text: 'پروژه جوړه شوه' }],
     versions: [snap(m)],
   }
-  saveRecord(r)
+  const res = saveRecord(r)
+  if (!res.ok)
+    throw new Error(res.reason === 'project-limit'
+      ? 'د پروژو حد (۲۰) پوره دی — لومړی یوه زړه پروژه ړنګه کړه' + (res.candidate ? ' (تر ټولو زړه: ' + res.candidate + ')' : '')
+      : 'د وسیلې حافظه ډکه ده — پروژه خوندي نه شوه')
   setActiveProjectId(id)
   return r
 }

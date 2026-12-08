@@ -5,14 +5,21 @@ interface AppShellProps {
   children: ReactNode
   composer?: ReactNode
   toast?: string | null
+  /** Workspace Prototype v1: the Workspace goes wide on desktop so
+   *  Chat + Preview can sit side by side (768px is a phone column). */
+  wide?: boolean
 }
 
 /** Centred 768px column, full dynamic viewport height (Android keyboard safe).
  *  Views own their scroll area; the composer sits fixed at the bottom and
  *  never covers the latest message (the list scrolls above it). */
-export default function AppShell({ header, children, composer, toast }: AppShellProps) {
+export default function AppShell({ header, children, composer, toast, wide }: AppShellProps) {
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-[768px] flex-col bg-white dark:bg-dark-bg">
+    <div
+      className={`mx-auto flex h-dvh w-full flex-col bg-white dark:bg-dark-bg ${
+        wide ? 'max-w-[1100px]' : 'max-w-[768px]'
+      }`}
+    >
       {header}
       <main className="relative min-h-0 flex-1">{children}</main>
       {composer}

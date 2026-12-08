@@ -1,7 +1,16 @@
+import { useState } from 'react'
 import { Brain, Info, Sparkles } from 'lucide-react'
 import type { GatewayStatus, Settings } from '../lib/types'
 import { APP_VERSION } from '../lib/gateway'
 import { cn } from '../lib/cn'
+import {
+  currentBackendUser,
+  loginBackend,
+  logoutBackend,
+  registerBackend,
+  type BackendUser,
+} from '../lib/backend'
+import { syncAllLocalProjects } from '../lib/project-sync'
 
 interface ProfileViewProps {
   settings: Settings
@@ -36,6 +45,110 @@ function Segmented<T extends string>({
   )
 }
 
+function AccountSection() {
+  const [user, setUser] = useState<BackendUser | null>(() => currentBackendUser())
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const runSync = async () => {
+    const result = await syncAllLocalProjects()
+    setMessage(result.message)
+  }
+
+  const submit = async () => {
+    if (busy || !email.trim() || !password) return
+    setBusy(true)
+    setMessage('')
+    try {
+      const signedIn = mode === 'login'
+        ? await loginBackend(email, password)
+        : await registerBackend(email, password, name)
+      setUser(signedIn)
+      setPassword('')
+      await runSync()
+    } catch {
+      setMessage('ننوتل ونه شول — برېښنالیک او پټ نوم وګوره، یا انټرنیټ وګوره.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const syncNow = async () => {
+    if (busy) return
+    setBusy(true)
+    try { await runSync() } finally { setBusy(false) }
+  }
+
+  const signOut = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await logoutBackend()
+      setUser(null)
+      setMessage('ووتلې — پروژې په دې وسیله کې خوندي پاتې دي.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const inputClass = 'w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[15px] text-ink outline-none focus:border-accent dark:border-dark-surface dark:bg-dark-bg dark:text-dark-ink'
+  return (
+    <div className="mb-5 rounded-xl border border-line p-4 dark:border-dark-surface">
+      <div className="mb-2 text-[15px] font-semibold text-ink dark:text-dark-ink">حساب او د پروژو sync</div>
+      {user ? (
+        <>
+          <div className="text-[14.5px] leading-7 text-muted dark:text-dark-muted">
+            {user.name || user.email}
+            <span dir="ltr" className="block text-left text-[13px]">{user.email}</span>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => void syncNow()} disabled={busy}
+              className="rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-white disabled:opacity-45">
+              اوس sync کړه
+            </button>
+            <button onClick={() => void signOut()} disabled={busy}
+              className="rounded-full border border-line px-4 py-2 text-[14px] font-medium text-ink disabled:opacity-45 dark:border-dark-surface dark:text-dark-ink">
+              ووځه
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="mb-3 text-[14px] leading-6 text-muted dark:text-dark-muted">
+            بې له حسابه پروژې یوازې په دې وسیله کې خوندي دي. په ننوتلو سره به له سرور سره sync شي؛ که سرور لا چمتو نه وي، ځايي نسخه نه ورکېږي.
+          </div>
+          <div className="flex flex-col gap-2">
+            {mode === 'register' ? (
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="نوم" className={inputClass} />
+            ) : null}
+            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="برېښنالیک"
+              type="email" autoComplete="email" dir="ltr" className={inputClass} />
+            <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="پټ نوم"
+              type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} dir="ltr" className={inputClass} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => void submit()} disabled={busy || !email.trim() || !password}
+              className="rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-white disabled:opacity-45">
+              {mode === 'login' ? 'ننوځه' : 'حساب جوړ کړه'}
+            </button>
+            <button onClick={() => setMode(mode === 'login' ? 'register' : 'login')} disabled={busy}
+              className="rounded-full border border-line px-4 py-2 text-[14px] font-medium text-ink disabled:opacity-45 dark:border-dark-surface dark:text-dark-ink">
+              {mode === 'login' ? 'نوی حساب' : 'ننوتل'}
+            </button>
+          </div>
+        </>
+      )}
+      {message ? (
+        <div className="mt-3 text-[13.5px] leading-6 text-muted dark:text-dark-muted">{message}</div>
+      ) : null}
+    </div>
+  )
+}
+
 export default function ProfileView({ settings, onSettingsChange, status }: ProfileViewProps) {
   const set = (patch: Partial<Settings>) => onSettingsChange({ ...settings, ...patch })
   const statusPs =
@@ -57,6 +170,8 @@ export default function ProfileView({ settings, onSettingsChange, status }: Prof
           </div>
         </div>
       </div>
+
+      <AccountSection />
 
       <div className="mb-1.5 text-[13px] font-semibold text-muted dark:text-dark-muted">بڼه</div>
       <Segmented

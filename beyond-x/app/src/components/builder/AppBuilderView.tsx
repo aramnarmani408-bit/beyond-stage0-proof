@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { codeGenerate } from '../../lib/cap-code'
 import { saveBuilt } from '../../lib/builder-store'
-import { createRecord, getActiveProject } from '../../lib/project-record'
+import { createRecord } from '../../lib/project-record'
 import { recordFiles } from '../../lib/project-versions'
 import { Box, Btn, Input, Area, Err, Note } from './panel-ui'
 import ApkSection from './ApkSection'
@@ -20,6 +20,7 @@ export default function AppBuilderView({ spec }: { spec: Record<string, unknown>
   const [preview, setPreview] = useState(false)
   const [saved, setSaved] = useState(false)
   const [version, setVersion] = useState(1)
+  const [projectId, setProjectId] = useState('')
 
   async function generate() {
     if (!desc.trim()) {
@@ -38,7 +39,11 @@ export default function AppBuilderView({ spec }: { spec: Record<string, unknown>
       setHtml(next)
       setPreview(true)
       setSaved(false)
-      const rec = getActiveProject() ?? createRecord(name.trim() || 'زما اپ', 'app', desc)
+      // R-3: always a fresh record for this builder's own output —
+      // never reuse the global active project (that silently replaced
+      // a workspace project's files with this single index.html).
+      const rec = createRecord(name.trim() || 'زما اپ', 'app', desc)
+      setProjectId(rec.manifest.projectId)
       const saved_rec = recordFiles(rec.manifest.projectId, [{ path: 'index.html', content: next }])
       if (saved_rec) setVersion(saved_rec.manifest.version)
     } catch (e) {
@@ -77,7 +82,7 @@ export default function AppBuilderView({ spec }: { spec: Record<string, unknown>
           className="h-[420px] w-full rounded-xl border border-line bg-white"
         />
       )}
-      {html && preview && <ApkSection name={name} desc={desc} html={html} version={version} />}
+      {html && preview && <ApkSection name={name} desc={desc} html={html} version={version} projectId={projectId} />}
       <Note>اپ لومړی ژوندی جوړېږي او ښودل کېږي؛ APK یوازې ستا په تایید جوړېږي — هماغه لاره چې د BEYOND X خپل APK ترې جوړېږي.</Note>
     </Box>
   )

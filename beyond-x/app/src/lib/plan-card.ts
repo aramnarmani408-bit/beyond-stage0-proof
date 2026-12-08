@@ -7,6 +7,7 @@ import { detectBuilderIntent } from './builder-intent'
 import { routeSend, toAssistantMessage } from './send'
 import { clearSession } from './gateway'
 import { createRecord } from './project-record'
+import { suggestStack } from './stack-select'
 import { uid } from './store'
 import type { Chat, ChatMessage, Mode, Plan } from './types'
 
@@ -28,7 +29,9 @@ const CREATION: Record<string, { summary: string; steps: string[] }> = {
   },
 }
 
-/** A creation request returns its plan; anything else is direct. */
+/** A creation request returns its plan; anything else is direct.
+ *  Workspace Prototype v1: the plan carries the suggested stack
+ *  (part of the Plan) so both plain chat and the Workspace show it. */
 export function needsPlanCard(text: string): Plan | null {
   const b = detectBuilderIntent(text)
   if (!b || !CREATION[b.doing]) return null
@@ -39,6 +42,7 @@ export function needsPlanCard(text: string): Plan | null {
     prompt: text.trim().slice(0, 2000),
     summary: c.summary,
     steps: c.steps,
+    stack: suggestStack(text, b.doing),
   }
 }
 

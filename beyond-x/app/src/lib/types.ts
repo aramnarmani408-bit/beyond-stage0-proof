@@ -1,7 +1,12 @@
 export type Role = 'user' | 'assistant'
 export type Mode = 'deep' | 'research' | 'image' | null
-export type View = 'home' | 'conversation' | 'history' | 'profile'
+/** Workspace Prototype v1: Build / Chat / Plan modes. Separate from
+ *  Mode above — deep/research/image are chat prompt prefixes and stay
+ *  as Chat-mode options inside Chat mode; these are workspace modes. */
+export type WorkspaceMode = 'build' | 'chat' | 'plan'
+export type View = 'home' | 'conversation' | 'history' | 'profile' | 'workspace'
 import type { LongExplanation } from './lae-types'
+import type { StackSuggestion } from './stack-select'
 import { uid } from './store'
 
 export interface ChatMessage {
@@ -15,6 +20,11 @@ export interface ChatMessage {
   /** Q1 (JD35): structured long explanation, null/absent = old style. */
   longExplanation?: LongExplanation | null
   imageUrl?: string
+  /** Workspace Prototype v1: the gateway's REAL error text (e.g. the
+   *  502 "model did not generate a project"), shown under the Pashto
+   *  error line instead of hiding the cause. Plain chat errors leave
+   *  this unset and keep the generic line + Retry. */
+  errorDetail?: string
   /** P1 (JD39 R1): 1-tap plan card — a creation request waits for one tap. */
   plan?: Plan | null
   planState?: PlanState
@@ -43,6 +53,8 @@ export interface Plan {
   prompt: string
   summary: string
   steps: string[]
+  /** Workspace Prototype v1: the suggested stack (part of the Plan). */
+  stack?: StackSuggestion
 }
 export type PlanState = 'pending' | 'confirmed' | 'declined'
 

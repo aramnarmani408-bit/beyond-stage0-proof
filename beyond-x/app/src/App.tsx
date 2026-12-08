@@ -18,7 +18,7 @@ export default function App() {
   const demoMode = params.get('demo') === '1'
   const viewParam = params.get('view')
   const startView = (
-    ['conversation', 'history', 'profile'].includes(viewParam ?? '')
+    ['conversation', 'history', 'profile', 'workspace'].includes(viewParam ?? '')
       ? viewParam
       : 'home'
   ) as View
@@ -42,6 +42,12 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(null)
   const [seed, setSeed] = useState<ComposerSeed | null>(null)
   const [settings, setSettings] = useState<Settings>(() => loadSettings())
+  // Workspace Prototype v1: active project + opening prompt. wsKey
+  // remounts the Workspace on every New Project / open, so stale
+  // workspace state can never leak into the next project.
+  const [wsProjectId, setWsProjectId] = useState<string | null>(null)
+  const [wsPrompt, setWsPrompt] = useState<{ text: string; n: number } | null>(null)
+  const [wsKey, setWsKey] = useState(0)
   const { toastMsg, toast } = useToast()
 
   const { sending, sendingText, streamId, setStreamId, send, stop, regenerate, retry } =
@@ -70,6 +76,31 @@ export default function App() {
     setView('conversation')
   }
 
+  /** Workspace Prototype v1: New Project is distinct from new chat —
+   *  it opens the Workspace, not a conversation. */
+  const newProjectGo = () => {
+    setWsProjectId(null)
+    setWsPrompt(null)
+    setWsKey((k) => k + 1)
+    setView('workspace')
+  }
+
+  const openProjectGo = (id: string) => {
+    setWsProjectId(id)
+    setWsPrompt(null)
+    setWsKey((k) => k + 1)
+    setView('workspace')
+  }
+
+  /** Dashboard central input: a request opens the Workspace with
+   *  the prompt, which the Workspace recognises (plan + stack). */
+  const dashboardSubmitGo = (t: string) => {
+    setWsProjectId(null)
+    setWsPrompt({ text: t, n: Date.now() })
+    setWsKey((k) => k + 1)
+    setView('workspace')
+  }
+
   // Sending from home must open the new conversation (otherwise the
   // user message and the answer land in a chat the user never sees).
   const sendGo = (t: string, f?: File | null) => {
@@ -88,6 +119,7 @@ export default function App() {
   return (
     <AppShell
       toast={toastMsg}
+      wide={view === 'workspace'}
       header={
         <Header
           status={status}
@@ -141,6 +173,13 @@ export default function App() {
         onArchive={archive}
         onShare={(id) => shareChat(chats, id)}
         onSettingsChange={setSettings}
+        wsKey={wsKey}
+        wsProjectId={wsProjectId}
+        wsPrompt={wsPrompt}
+        onNewProject={newProjectGo}
+        onOpenProject={openProjectGo}
+        onDashboardSubmit={dashboardSubmitGo}
+        onWorkspaceBack={() => setView('home')}
       />
     </AppShell>
   )

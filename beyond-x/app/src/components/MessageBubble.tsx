@@ -91,6 +91,11 @@ export default function MessageBubble({
       <div className="px-4 py-2">
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-[15px] leading-7 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
           {message.text}
+          {message.errorDetail && message.errorDetail !== message.text ? (
+            <div dir="ltr" className="mt-1 break-words text-left text-[13px] leading-5 opacity-80">
+              {message.errorDetail}
+            </div>
+          ) : null}
           {onRetry ? (
             <button
               onClick={onRetry}
