@@ -1,0 +1,93 @@
+# DRAFT — S-3 isolated user-app build workflow. NOT installed in
+# .github/workflows; appbuild remains disabled until arman decides
+# signing (dedicated user-apps key in Secrets) and private delivery.
+# Replaces beyond-x-appbuild.yml mechanics: isolated template, unique
+# applicationId, INTERNET-only, private artifact, fail-closed audit.
+name: BEYOND X user app build (isolated)
+on:
+  workflow_dispatch:
+    inputs:
+      build_id: { required: true, type: string }
+      application_id: { required: true, type: string }
+      version_code: { required: true, type: string }
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    env:
+      BUILD_ID: ${{ inputs.build_id }}
+      USERAPP_APPLICATION_ID: ${{ inputs.application_id }}
+      USERAPP_VERSION_CODE: ${{ inputs.version_code }}
+    steps:
+      - name: Validate inputs
+        run: |
+          case "$BUILD_ID" in ab[0-9a-z]*) ;; *) echo bad; exit 2;; esac
+          case "$BUILD_ID" in *[!0-9a-z]*) echo bad; exit 2;; esac
+          python3 -c "import re,sys; sys.exit(0 if re.fullmatch(r'app\.beyondx\.user\.[0-9a-f]{16}', '$USERAPP_APPLICATION_ID') else 2)"
+          case "$USERAPP_VERSION_CODE" in *[!0-9]*|'') echo bad; exit 2;; esac
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      # User files arrive via private artifact/storage, NEVER committed
+      # to the public repo (gateway change required; see phase7 report).
+      - name: Place user web assets
+        run: |
+          test -f "userapp-input/${BUILD_ID}/index.html"
+          mkdir -p beyond-x/user-app-template/app/src/main/assets/www
+          cp -r "userapp-input/${BUILD_ID}/." \
+            beyond-x/user-app-template/app/src/main/assets/www/
+      - name: Audit template manifest
+        run: |
+          python3 beyond-x/user-app-template/tools/audit.py manifest \
+            beyond-x/user-app-template/app/src/main/AndroidManifest.xml \
+            "$USERAPP_APPLICATION_ID"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: android-actions/setup-android@v3
+        with: { packages: "platform-tools build-tools;34.0.0" }
+      - name: Generate Gradle wrapper
+        working-directory: beyond-x/user-app-template
+        run: |
+          curl -fsSL -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradlew
+          mkdir -p gradle/wrapper
+          curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradle/wrapper/gradle-wrapper.jar
+          chmod +x gradlew
+      # Signing: dedicated user-apps key from Secrets only (names only
+      # here). Never the official or exposed debug key.
+      - name: Build release APK
+        working-directory: beyond-x/user-app-template
+        env:
+          USERAPP_KEYSTORE_B64: ${{ secrets.USERAPP_KEYSTORE_B64 }}
+          USERAPP_STORE_PASSWORD: ${{ secrets.USERAPP_STORE_PASSWORD }}
+          USERAPP_KEY_ALIAS: ${{ secrets.USERAPP_KEY_ALIAS }}
+          USERAPP_KEY_PASSWORD: ${{ secrets.USERAPP_KEY_PASSWORD }}
+        run: |
+          umask 077
+          printf '%s' "$USERAPP_KEYSTORE_B64" | base64 -d > /tmp/userapp.keystore
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file=/tmp/userapp.keystore \
+            -Pandroid.injected.signing.store.password="$USERAPP_STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$USERAPP_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$USERAPP_KEY_PASSWORD"
+          rm -f /tmp/userapp.keystore
+      - name: Audit APK cert and manifest (fail closed)
+        env:
+          USERAPP_CERT_SHA256: ${{ secrets.USERAPP_CERT_SHA256 }}
+        run: |
+          APK=beyond-x/user-app-template/app/build/outputs/apk/release/app-release.apk
+          CERT=$("${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner" \
+            verify --print-certs "$APK" | grep -i "SHA-256" | head -1)
+          python3 beyond-x/user-app-template/tools/audit.py cert \
+            "$USERAPP_CERT_SHA256" "$CERT"
+          sha256sum "$APK" > /tmp/apk.sha256
+      # Private delivery: short-retention artifact only. No public
+      # release. Gateway serves it to the authenticated owner only.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: userapp-${{ inputs.build_id }}
+          path: |
+            beyond-x/user-app-template/app/build/outputs/apk/release/app-release.apk
+            /tmp/apk.sha256
+          retention-days: 3
+          if-no-files-found: error

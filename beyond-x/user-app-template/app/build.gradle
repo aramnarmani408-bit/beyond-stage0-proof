@@ -1,0 +1,27 @@
+// Isolated user-app template (S-3). Values are injected by the build
+// workflow from validated inputs only; defaults are inert placeholders.
+// Signing is injected from GitHub Secrets (dedicated user-apps key);
+// no keystore or password ever lives in this template.
+plugins { id "com.android.application" }
+
+def appId = System.getenv("USERAPP_APPLICATION_ID") ?: "app.beyondx.user.placeholder0"
+def versionCodeValue = (System.getenv("USERAPP_VERSION_CODE") ?: "1").toInteger()
+
+android {
+    namespace "app.beyondx.user"
+    compileSdk 36
+    defaultConfig {
+        applicationId appId
+        minSdk 24
+        targetSdk 36
+        versionCode versionCodeValue
+        versionName "1.0"
+    }
+    buildTypes {
+        release {
+            debuggable false
+            minifyEnabled false
+        }
+    }
+    packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+}
